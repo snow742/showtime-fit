@@ -1622,8 +1622,8 @@ function cantSheet(fc){const d=today(),mon=monday(d),L=String(fc).slice(4);
  ${lost.length&&!to?'':''}<div class="hint">${(S.icsDone||false)?'Se avevi salvato i promemoria nel calendario, rifai "Salva nel calendario" dalla Settimana.':'Il piano della settimana si sistema da solo.'}</div>`,(el,close)=>{
   const q=x=>el.querySelector(x);
   if(q('#cmv'))q('#cmv').onclick=()=>{S.skip[d]=1;const w=S.wplan&&S.wplan[mon];if(w&&tm){w.t=w.t||{};w.t[to]=tm}save();homeFocus=null;close();render();toast('Spostata a '+GGL[dIdx(to)].toLowerCase()+(tm?' alle '+tm:''))};
-  q('#csh').onclick=()=>{homeShort=today();close();render();scrollTo(0,0);toast('Versione corta pronta: tocca Inizia')};
-  q('#cmb').onclick=()=>{homeFocus='mobilita';durTouched=true;homeDur=10;close();render();scrollTo(0,0);toast('Mobilità da 10′ pronta')}})}
+  q('#csh').onclick=()=>{homeShort=today();close();render();toTop();toast('Versione corta pronta: tocca Inizia')};
+  q('#cmb').onclick=()=>{homeFocus='mobilita';durTouched=true;homeDur=10;close();render();toTop();toast('Mobilità da 10′ pronta')}})}
 
 /* ---------- FASCIA CARDIO ---------- */
 const HR={dev:null,ch:null,bpm:0,t:0,log:[],subs:[],busy:false,
@@ -1953,7 +1953,9 @@ function fitApp(){try{const a=document.getElementById('app');if(a)a.style.height
 window.addEventListener('resize',fitApp);window.addEventListener('orientationchange',()=>setTimeout(fitApp,300));window.addEventListener('pageshow',fitApp);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(fitApp,100)});setTimeout(fitApp,0);
 function applyFont(){fitApp();try{const k=S.fontK||1;document.documentElement.style.setProperty('--fk',k);document.getElementById('app').style.zoom=''}catch(e){}}
 let ENTER=1;
-function render(){applyTheme();applyFont();setTimeout(()=>{const m=document.getElementById('main');if(!m)return;if(ENTER){ENTER=0;m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');clearTimeout(render.et);render.et=setTimeout(()=>m.classList.remove('enter'),1200)}},0);if(S.name&&S.level&&S.locs&&!S.tourDone&&!document.querySelector('.tourbg'))setTimeout(tour,300);
+function toTop(){const m=document.getElementById('main');if(m)m.scrollTop=0}
+function render(){const _m=document.getElementById('main'),_y=_m&&!ENTER?_m.scrollTop:0;render0();if(_y){const m2=document.getElementById('main');if(m2)m2.scrollTop=_y}}
+function render0(){applyTheme();applyFont();setTimeout(()=>{const m=document.getElementById('main');if(!m)return;if(ENTER){ENTER=0;m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');clearTimeout(render.et);render.et=setTimeout(()=>m.classList.remove('enter'),1200)}},0);if(S.name&&S.level&&S.locs&&!S.tourDone&&!document.querySelector('.tourbg'))setTimeout(tour,300);
  if(!S.name||!S.level){$('#tabs').style.display='none';return onboarding()}
  $('#tabs').style.display='';
  $('#tabs').innerHTML=TABS.map(([k,n,ic])=>`<button class="${TAB===k?'on':''}" data-tab="${k}">${I(ic)}${n}</button>`).join('');
@@ -2146,7 +2148,7 @@ function vHome(m){
  if($('#mtq'))$('#mtq').onclick=matchStart;
  if($('#wsum'))$('#wsum').onclick=()=>weekSheet($('#wsum').dataset.mon);
  if($('#athq'))$('#athq').onclick=athSheet;
- if($('#injq'))$('#injq').onclick=()=>{homeFocus='antinf';durTouched=true;homeDur=10;render();scrollTo(0,0);toast('Anti-infortunio pronto: tocca Inizia')};
+ if($('#injq'))$('#injq').onclick=()=>{homeFocus='antinf';durTouched=true;homeDur=10;render();toTop();toast('Anti-infortunio pronto: tocca Inizia')};
  $('#chq').onclick=()=>{sheet(chCard()+'<div class="hint">Ogni lunedì arriva una sfida nuova. Completala per 50 monete.</div>',(e,c)=>{e.querySelector('#chsh').onclick=chShare})};
  if($('#inst'))$('#inst').onclick=()=>sheet(`<h2 style="margin-top:0">Mettila sul telefono</h2><div class="small mu" style="line-height:1.6">Funziona anche offline. <b>iPhone (Safari)</b>: tasto Condividi → "Aggiungi alla schermata Home". <b>Android (Chrome)</b>: menu ⋮ → "Aggiungi a schermata Home". Avrai l'icona Showtime Fit come un'app.</div><button class="btn sec" id="dism" style="margin-top:12px">Fatto, non mostrarlo più</button>`,(e,c)=>{e.querySelector('#dism').onclick=()=>{S.dismissInstall=true;save();c();render()}});
  $('#prevt').onclick=()=>{S.homeOpen=!S.homeOpen;save();render()};
