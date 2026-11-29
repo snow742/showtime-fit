@@ -910,18 +910,20 @@ const MUS={au:null,gain:null,src:null,ids:[],i:0,on:false,url:null,ducked:false,
  ensure(){if(this.au)return;unlockAudio();this.au=new Audio();this.au.preload='auto';this.au.setAttribute('playsinline','');this.au.onended=()=>{if(this.url&&this.au.src===this.url)this.next()};
   try{if(AC){this.src=AC.createMediaElementSource(this.au);this.gain=AC.createGain();this.gain.gain.value=this.vol();this.src.connect(this.gain);this.gain.connect(AC.destination)}}catch(e){this.gain=null}},
  setG(v,t=0.25){if(this.gain&&AC){const g=this.gain.gain,n=AC.currentTime;g.cancelScheduledValues(n);g.setValueAtTime(g.value,n);g.linearRampToValueAtTime(v,n+t)}else if(this.au)try{this.au.volume=v}catch(e){}},
- duck(on,ms){if(!this.on)return;clearTimeout(this.dt);if(on){this.ducked=true;this.setG(this.vol()*0.18,0.2);if(ms)this.dt=setTimeout(()=>this.duck(false),ms)}else{this.ducked=false;this.setG(this.vol(),0.6)}},
+ duck(on,ms){if(!this.on)return;clearTimeout(this.dt);if(on){this.ducked=true;this.setG(this.vol()*0.18,0.2);if(ms)this.dt=setTimeout(()=>this.duck(false),ms)}else{this.ducked=false;this.setG(this.vol(),0.6);setTimeout(()=>this.heal(),120)}},
  unlock(){this.ensure();try{if(!this.on&&this.au.paused){this.au.src=RADIO.silent();const p=this.au.play();p&&p.catch&&p.catch(()=>{})}}catch(e){}},
  async startRadio(){this.ensure();try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}this.mode='radio';this.on=true;this.emit();
   const st=RADIO.pickSt(S.set.mst);toast('♪ Accordo Radio '+RADIO.ST[st].n+'…');let tr;try{tr=this.nx&&this.nx.st===st?this.nx:await RADIO.make(st)}catch(e){this.on=false;this.emit();toast('Radio non disponibile su questo browser');return false}this.nx=null;
-  if(!this.on)return false;await this.playBlob(tr.blob,tr.n);this.prep();return true},
+  if(!this.on)return false;await this.playBlob(tr.blob,tr.n);this.guard();this.prep();return true},
  async prep(){if(this.busy||this.nx)return;this.busy=true;try{this.nx=await RADIO.make(S.set.mst)}catch(e){}this.busy=false},
  async playBlob(blob,n){if(this.url)URL.revokeObjectURL(this.url);this.url=URL.createObjectURL(blob);this.au.src=this.url;this.cur=n;this.setG(this.ducked?this.vol()*0.18:this.vol(),0.05);try{await this.au.play();toast('♪ '+n)}catch(e){toast('Tocca di nuovo ♪ per far partire la musica')}this.emit()},
  async start(){if(this.msrc()==='radio')return this.startRadio();const l=await MDB.list();if(!l.length){return this.startRadio()}this.mode='mie';this.ensure();try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
   this.ids=l.map(x=>x.id).sort(()=>Math.random()-0.5);this.i=0;this.on=true;await this.load();this.emit();return true},
  async load(){const it=await MDB.get(this.ids[this.i]);if(!it)return;if(this.url)URL.revokeObjectURL(this.url);this.url=URL.createObjectURL(it.blob);this.au.src=this.url;this.cur=it.n;this.setG(this.ducked?this.vol()*0.18:this.vol(),0.05);try{await this.au.play()}catch(e){toast('Tocca di nuovo ♪ per far partire la musica')}this.emit()},
  async next(){if(!this.on)return;if(this.mode==='radio'){const st=RADIO.pickSt(S.set.mst);let tr=this.nx&&this.nx.st===st?this.nx:null;this.nx=null;if(!tr){try{tr=await RADIO.make(st)}catch(e){return}}if(!this.on)return;await this.playBlob(tr.blob,tr.n);this.prep();return}if(!this.ids.length)return;this.i=(this.i+1)%this.ids.length;this.load()},
- stop(){this.on=false;try{this.au&&this.au.pause()}catch(e){}this.emit()},
+ stop(){this.on=false;clearInterval(this.wd);try{this.au&&this.au.pause()}catch(e){}this.emit()},
+ heal(){if(!this.on)return;try{if(AC&&AC.state!=='running')AC.resume()}catch(e){}if(this.au&&this.url&&this.au.src===this.url&&this.au.paused&&!this.au.ended){try{const p=this.au.play();p&&p.catch&&p.catch(()=>{})}catch(e){}}},
+ guard(){clearInterval(this.wd);this.wd=setInterval(()=>this.heal(),1500)},
  toggle(){if(this.on)this.stop();else{this.unlock();this.start()}},
  subs:[],emit(){this.subs=this.subs.filter(f=>{try{return f()!==false}catch(e){return false}})}};
 function musicChip(id){return `<button class="chip ${MUS.on?'on':''}" id="${id}" style="padding:4px 12px;font-size:13px;${MUS.on?'':'background:transparent'}">♪ ${MUS.on?'Musica':'Musica'}</button>`}
@@ -937,6 +939,7 @@ function musicSheet(){sheet(`<div id="msh"></div>`,(el,close)=>{let busyT=null;c
   <div class="seg" style="display:flex;gap:6px;margin-bottom:10px"><button class="chip ${src==='radio'?'on':''}" data-src="radio" style="flex:1">Radio Showtime</button><button class="chip ${src==='mie'?'on':''}" data-src="mie" style="flex:1">Le mie canzoni</button></div>
   ${src==='radio'?radio:mie}
   ${MUS.on&&MUS.cur?`<div class="card small" style="padding:10px 12px;margin-top:8px">In onda: <b class="gold">${esc(MUS.cur)}</b></div>`:''}
+  <label class="row" style="gap:10px;margin:10px 0 2px;align-items:center"><input type="checkbox" id="mauto" ${S.set.mauto!==false?'checked':''} style="width:22px;height:22px"><span class="small">Parte da sola quando inizi l'allenamento o la corsa</span></label>
   <label>Volume della musica</label><input type="range" id="mvol" min="0.1" max="1" step="0.05" value="${MUS.vol()}" style="width:100%">
   <div class="grid2" style="margin-top:8px"><button class="btn sec" id="mplay">${MUS.on?'Ferma':'▶ Fai partire'}</button><button class="btn ghost" id="mnext" ${MUS.on?'':'disabled'}>Traccia dopo</button></div>
   <div class="hint">Quando il coach parla la musica si abbassa da sola e poi risale. Con Spotify o Apple Music la voce si sente sopra, ma il loro volume non posso abbassarlo io.</div>`;
@@ -945,6 +948,7 @@ function musicSheet(){sheet(`<div id="msh"></div>`,(el,close)=>{let busyT=null;c
   el.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{S.set.mst=b.dataset.st;save();MUS.nx=null;if(MUS.on&&MUS.mode==='radio'){MUS.startRadio().then(draw)}draw()});
   if(q('#madd'))q('#madd').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;toast('Aggiungo '+fs.length+' canzon'+(fs.length===1?'e':'i')+'…');for(const f of fs){await MDB.put({id:uid(),n:f.name.replace(/\.[^.]+$/,''),blob:f})}draw()};
   el.querySelectorAll('[data-md]').forEach(b=>b.onclick=async()=>{await MDB.del(b.dataset.md);draw()});
+  q('#mauto').onchange=e=>{S.set.mauto=e.target.checked;save()};
   q('#mvol').oninput=e=>{S.set.mvol=+e.target.value;save();if(MUS.on&&!MUS.ducked)MUS.setG(MUS.vol(),0.1)};
   q('#mplay').onclick=()=>{if(MUS.on){MUS.stop();draw()}else{MUS.unlock();MUS.start().then(draw);setTimeout(draw,50)}};
   q('#mnext').onclick=()=>{if(!MUS.on)return;q('#mnext').textContent='Arriva…';MUS.next().then(draw)}};
@@ -1419,7 +1423,7 @@ function kcalEst(min,hrAvg,km){const w=bodyW()||75,a=(S.prof&&S.prof.age)||30,f=
 
 /* ---------- CORSA LIBERA ---------- */
 let FR=null;
-function freeRun(gps){MUS.hint='corsa';unlockAudio();keepAwake(true);COACH.prime();
+function freeRun(gps){MUS.hint='corsa';musAuto();unlockAudio();keepAwake(true);COACH.prime();
  const el=document.createElement('div');el.className='player';document.body.appendChild(el);
  FR={el,gps,el0:0,elapsed:0,last:performance.now(),paused:false,dist:0,pos:null,watch:null,trk:newTrk(),splits:[],kmT0:0,kmHR:[0,0],buf:[],msg:gps?'Cerco il GPS…':'Senza GPS: tempo e battiti',said:''};
  const back=()=>{if(!FR)return;FR.layer=openLayer(back);if(document.querySelector('.sheet-bg'))return;el.querySelector('#fx').click()};FR.layer=openLayer(back);
@@ -1696,7 +1700,7 @@ function runSheet(){const t=today(),tom=addD(t,1);let where=S.runWhere||'strada'
 function runDesc(k,L){return {ripetute:[6,8,10][L]+' × 30″ forte',intermit:'2 blocchi da '+[8,10,12][L]+' × 15″',fondo:[20,25,30][L]+'′ di corsa lenta',navette:[6,8,10][L]+' navette'}[k]}
 function haver(a,b){const R=6371e3,r=x=>x*Math.PI/180;const dl=r(b[0]-a[0]),dn=r(b[1]-a[1]);const h=Math.sin(dl/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
 let RP=null;
-function runPlayer(type,gps){MUS.hint='corsa';unlockAudio();keepAwake(true);COACH.prime();const segs=RUNS[type].build(runLv());const tot=segs.reduce((a,x)=>a+x[1],0);
+function runPlayer(type,gps){MUS.hint='corsa';musAuto();unlockAudio();keepAwake(true);COACH.prime();const segs=RUNS[type].build(runLv());const tot=segs.reduce((a,x)=>a+x[1],0);
  const el=document.createElement('div');el.className='player';document.body.appendChild(el);
  RP={trk:newTrk(),hr0:HR.mark(),zHi:0,type,segs,i:0,rem:segs[0][1],el,paused:false,last:performance.now(),el,elapsed:0,dist:0,pos:null,watch:null,gps,gpsMsg:gps?'Cerco il GPS…':'',lastBeep:-1,half:false,lastKm:0};
  const runBack=()=>{if(!RP)return;RP.layer=openLayer(runBack);if(document.querySelector('.sheet-bg'))return;el.querySelector('#rx').click()};RP.layer=openLayer(runBack);
@@ -2059,7 +2063,7 @@ let TODO_X='';let homeDur=20,homeFocus=null,durTouched=false,homeShort=null;
 function shortify(st){const keepW=new Set();const ex=[];let warm=0;st.forEach((x,i)=>{if(x.type!=='work'&&x.type!=='set')return;if(x.phase==='warm'){if(warm<2){keepW.add(i);warm++}return}if(x.phase!=='main'||/^Velocità/.test(x.label||''))return;const id=x.ex.id;if(!ex.includes(id)){if(ex.length>=3)return;ex.push(id)}const n=[...keepW].filter(j=>st[j].ex.id===id&&st[j].phase==='main').length;if(n<2)keepW.add(i)});
  const out=[];st.forEach((x,i)=>{if(keepW.has(i)){let j=i-1;const pre=[];while(j>=0&&st[j].type!=='work'&&st[j].type!=='set'){pre.unshift(st[j]);j--}out.push(...pre,x)}});return out}
 function noJumps(st){if(confFor('jump')!==0)return st;const J=['jumpsquat','pogo','atterraggio'];const o=[];st.forEach(x=>{if(x.ex&&J.includes(x.ex.id)&&(x.type==='work'||x.type==='set'))return;o.push(x)});return o.filter((x,i)=>!((x.type==='rest'||x.type==='switch')&&o[i+1]&&(o[i+1].type==='rest'||o[i+1].type==='switch')))}
-function bwHome(fc){let st=applyEdits(noJumps(buildWorkout(fc,homeDur,S.loc)),fc);if(String(fc).startsWith('sess')||(FOCUS[fc]&&FOCUS[fc].mass))st=fitDur(st,homeDur);if(S.set.postAdd&&String(fc).startsWith('sess'))st=st.concat(buildPostura(true));return homeShort===today()&&String(fc).startsWith('sess')?shortify(st):st}
+function bwHome(fc){let st=applyEdits(noJumps(buildWorkout(fc,homeDur,S.loc)),fc);if(String(fc).startsWith('sess')||(FOCUS[fc]&&FOCUS[fc].mass))st=fitDur(st,homeDur);return homeShort===today()&&String(fc).startsWith('sess')?shortify(st):st}
 function vHome(m){
  if(!vHome.ran||vHome.ran!==today()){vHome.ran=today();setTimeout(()=>{const msgs=[];const j=jollyCheck();if(j)msgs.push('Giorno jolly usato per '+fmt(j)+': la serie continua');const ld=checkLoad();if(ld)msgs.push(ld.t==='deload'?'Settimana leggera anticipata: '+ld.why:'Acceleratore attivo: '+ld.why);const ca=adaptCalories();if(ca)msgs.push('Calorie '+(ca.d>0?'+':'')+ca.d+' kcal: '+ca.why);if(msgs.length){sheet(`<h2 style="margin-top:0">Aggiornamenti</h2>${msgs.map(t=>`<div class="card small" style="padding:10px 12px">${esc(t)}</div>`).join('')}<button class="btn" id="upok">Ok</button>`,(e,c)=>{e.querySelector('#upok').onclick=()=>{c();render()}})}},600)}
  const d=today(),pl=planFor(d),fc=homeFocus||pl.focus,F=FOCUS[fc];if(!durTouched)homeDur=F.mass?recDur():20;const ph=phaseOf();
@@ -2124,7 +2128,7 @@ function vHome(m){
  if($('#unskip'))$('#unskip').onclick=()=>{delete S.skip[d];save();homeFocus=null;render();toast('Sessione di nuovo oggi')};
  if($('#cant'))$('#cant').onclick=()=>cantSheet(fc);
  m.querySelectorAll('[data-dur]').forEach(b=>b.onclick=()=>{homeDur=+b.dataset.dur;durTouched=true;render()});
- $('#start').onclick=()=>{const go0=()=>startPlayer(bwHome(fc),{kind:F.mass?'massa':'workout',focus:fc,dur:homeDur});const go=()=>{if(!S.confG&&String(fc).startsWith('sess'))confSheet(go0);else go0()};
+ $('#start').onclick=()=>{MUS.unlock&&S.set.mauto!==false&&MUS.unlock();const go1=pre=>{const m=bwHome(fc);const st=pre?buildPre(m).concat(m):m;startPlayer(st,{kind:F.mass?'massa':'workout',focus:fc,dur:homeDur,pre})};const go0=()=>{if(!String(fc).startsWith('sess')||postCovers())return go1(false);const pp=S.set.prePost||'ask';if(pp!=='ask')return go1(pp==='always');preAsk(go1)};const go=()=>{if(!S.confG&&String(fc).startsWith('sess'))confSheet(go0);else go0()};
   if(F.mass&&!(S.ready&&S.ready.date===today()))readySheet(mob=>{if(mob){homeFocus='mobilita';durTouched=true;homeDur=20;render();toast('Ok, oggi recupero: tocca Inizia');return}render();go()});else go()};
  if($('#scheda'))$('#scheda').onclick=()=>schedaSheet(bwHome(fc),F.n,homeDur,fc);
  if($('#rdy'))$('#rdy').onclick=()=>readySheet(()=>render());
@@ -2249,7 +2253,8 @@ function prepSteps(steps,meta){const rk={brevi:0.65,normali:0.85,lunghi:1}[S.set
  {const m=[];steps.forEach((x,i)=>{if(x.type==='switch'){const n=steps[i+1];if(n&&n.type==='rest'){n.newEx=true;return}m.push({type:'rest',secs:Math.max(5,x.secs||5),ex:x.ex,newEx:true});return}m.push(x)});steps.length=0;steps.push(...m)}
  if(meta.kind!=='pausa'&&meta.focus!=='postura'){const chg=S.set.chg||30;steps.forEach((x,i)=>{if(x.type!=='rest')return;const nx=steps.slice(i+1).find(y=>y.type==='work'||y.type==='set');const pv=steps.slice(0,i).reverse().find(y=>y.type==='work'||y.type==='set');if(nx&&pv&&pv.ex.id!==nx.ex.id)x.newEx=true;if(nx&&pv&&nx.phase==='main'&&pv.ex.id!==nx.ex.id&&x.secs<chg)x.secs=chg})}
  return steps}
-function startPlayer(steps,meta){MUS.hint=meta&&(meta.focus==='postura'||meta.kind==='pausa')?'calma':'carica';
+function musAuto(){if(S.set.mauto!==false&&!MUS.on){MUS.unlock();MUS.start().catch(()=>{})}}
+function startPlayer(steps,meta){MUS.hint=meta&&(meta.focus==='postura'||meta.kind==='pausa')?'calma':'carica';if(meta&&meta.kind!=='pausa'&&meta.focus!=='postura')S.todayEx={d:today(),ids:[...new Set(steps.filter(x=>x.ex&&x.phase==='main').map(x=>x.ex.id))]};if(meta&&meta.kind!=='pausa')musAuto();
  unlockAudio();keepAwake(true);COACH.prime();
  prepSteps(steps,meta);
  const el=document.createElement('div');el.className='player';document.body.appendChild(el);
@@ -2364,7 +2369,7 @@ function finishPlayer(partial){
  let rpe=0;el.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rpe=+b.dataset.r;el.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x===b))});
  el.querySelector('#fin').onclick=()=>{const x0=xpTotal(),c0=coins(),l0=lvOf(x0).lv;
   try{S.exHist=S.exHist||{};sessReport().forEach(b=>{const n=b.done.length+b.secs;if(!n)return;const g=el.querySelector(`[data-fbx="${b.ex.id}"]`);const v=g&&g.querySelector('.on')?g.querySelector('.on').dataset.fv:'ok';const arr=S.exHist[b.ex.id]=S.exHist[b.ex.id]||[];const ex=arr.find(x=>x.d===today());const rec={d:today(),reps:b.done,secs:b.secs,fb:v};if(ex){ex.reps=(ex.reps||[]).concat(b.done);ex.secs=(ex.secs||0)+b.secs;ex.fb=v}else arr.push(rec);if(arr.length>60)arr.shift()})}catch(e){}
-  try{S.exFb=S.exFb||{};el.querySelectorAll('[data-fbx]').forEach(g=>{const id=g.dataset.fbx,v=(g.querySelector('.on')||{}).dataset?.fv||'ok';S.exFb[id]={r:v,d:today()};const sl=MASS.find(m=>m.lad.includes(id));if(sl){const i=sl.lad.indexOf(id),cur=S.mass.lv[sl.id]!=null?S.mass.lv[sl.id]:slotLvl(sl);if(v==='no'&&i>0)S.mass.lv[sl.id]=Math.min(cur,i-1);else if(v==='easy'&&i===cur&&i<sl.lad.length-1&&confSlot(sl.id)>0)S.mass.lv[sl.id]=i+1}})}catch(e){}S.wk.push({id:uid(),date:today(),focus:meta.focus,min,loc:S.loc,rpe,kind:meta.kind,partial:!!partial,hr:HR.stats(PL.hr0||0)});save();const nm=checkMedals();const je=jollyEarn();const wasSess=String(meta.focus||'').startsWith('sess');closePlayer();if(je)setTimeout(()=>toast('7 giorni di fila: hai guadagnato un giorno jolly!'),3200);if(wasSess&&!postDone()&&S.set.postAsk!==false)setTimeout(()=>{if(document.querySelector('.sheet-bg'))return;postOffer()},2600);
+  try{S.exFb=S.exFb||{};el.querySelectorAll('[data-fbx]').forEach(g=>{const id=g.dataset.fbx,v=(g.querySelector('.on')||{}).dataset?.fv||'ok';S.exFb[id]={r:v,d:today()};const sl=MASS.find(m=>m.lad.includes(id));if(sl){const i=sl.lad.indexOf(id),cur=S.mass.lv[sl.id]!=null?S.mass.lv[sl.id]:slotLvl(sl);if(v==='no'&&i>0)S.mass.lv[sl.id]=Math.min(cur,i-1);else if(v==='easy'&&i===cur&&i<sl.lad.length-1&&confSlot(sl.id)>0)S.mass.lv[sl.id]=i+1}})}catch(e){}S.wk.push({id:uid(),date:today(),focus:meta.focus,min,loc:S.loc,rpe,kind:meta.kind,partial:!!partial,hr:HR.stats(PL.hr0||0),pre:!!meta.pre});save();const nm=checkMedals();const je=jollyEarn();const wasSess=String(meta.focus||'').startsWith('sess');closePlayer();if(je)setTimeout(()=>toast('7 giorni di fila: hai guadagnato un giorno jolly!'),3200);if(wasSess&&!postCovers()&&S.set.postAsk!==false)setTimeout(()=>{if(document.querySelector('.sheet-bg'))return;postOffer()},2600);
   const l1=lvOf(xpTotal()).lv;setTimeout(()=>{if(l1>l0){S.seenLv=l1;save();sheet(`<div style="text-align:center;padding:10px 0"><div style="font-size:56px">🏆</div><div class="gold" style="font:700 22px 'Barlow Condensed',sans-serif">LIVELLO ${l1}</div><h1 style="margin:4px 0">${esc(rankOf(l1))}</h1><p class="mu">+${xpTotal()-x0} XP · +${coins()-c0} monete. Passa dallo Spogliatoio per sbloccare temi e magliette.</p><button class="btn" id="lvok">Grande!</button></div>`,(e3,c3)=>{e3.querySelector('#lvok').onclick=c3})}else toast('+'+(xpTotal()-x0)+' XP · +'+(coins()-c0)+' monete')},2700);
   if(rpe>=9)toast('Molto duro: la prossima volta scegli la versione più facile dove serve');else if(nm.length)toast('Nuova medaglia: '+nm.join(', '));else toast('Allenamento salvato')};
 }
@@ -2389,10 +2394,17 @@ function sessReport(){const by={};const order=[];PL.steps.forEach(x=>{if((x.type
 
 /* ---------- POSTURA ---------- */
 const POSTURA=[['catcow',30],['chintuck',30],['wallangel',10],['yraise',10],['birddog',8],['superman',8],['flessinpiedi',30],['ponte',12],['estensione',30],['bambino',30]];
-function buildPostura(short){const st=[];const list=(short?[['chintuck',30],['wallangel',8],['birddog',6],['estensione',30]]:POSTURA).filter(([id])=>EXM[id]&&!blocked(EXM[id]));
+const POSTX=[['rematore',12],['circ',30],['cobra',30],['flessori',30],['stretchfem',30]];
+function postPool(ex,n){const eq=LOCS[S.loc]?LOCS[S.loc].eq:[];return POSTURA.concat(POSTX).filter(([id])=>{const e=EXM[id];return e&&!blocked(e)&&!(ex&&ex.has(id))&&(e.req||[]).every(r=>eq.includes(r))}).slice(0,n)}
+function todayIds(){return S.todayEx&&S.todayEx.d===today()?new Set(S.todayEx.ids):new Set()}
+function buildPre(main){const ids=new Set(main.filter(x=>x.ex).map(x=>x.ex.id));const pref=['catcow','chintuck','wallangel','birddog','estensione','flessinpiedi','yraise','superman','rematore','circ','cobra','bambino'];
+ const pool=postPool(ids,20),list=pref.map(id=>pool.find(p=>p[0]===id)).filter(Boolean).slice(0,5);return postSteps(list,'Postura · ','warm')}
+function postSteps(list,lab,ph){const st=[];list.forEach(([id,a],i)=>{const e=EXM[id];st.push({type:'switch',ex:e,secs:5});st.push({type:'rest',secs:i?10:5,ex:e});
+  st.push({type:'work',ex:e,secs:e.mode==='reps'?Math.round(a*tempoOf(e))*(e.side?2:1):a*(e.side?2:1),label:lab+e.n,phase:ph,reps:e.mode==='reps'?a:0})});return st}
+function buildPostura(short){const st=[];const list=short?[['chintuck',30],['wallangel',8],['birddog',6],['estensione',30]].filter(([id])=>EXM[id]&&!blocked(EXM[id])):postPool(todayIds(),10);
  list.forEach(([id,a],i)=>{const e=EXM[id];st.push({type:'switch',ex:e,secs:5});st.push({type:'rest',secs:i?10:5,ex:e});
   if(e.mode==='reps')st.push({type:'work',ex:e,secs:Math.round(a*tempoOf(e))*(e.side?2:1),label:(short?'Postura · ':'')+e.n,phase:short?'post':'main',reps:a});else st.push({type:'work',ex:e,secs:a*(e.side?2:1),label:(short?'Postura · ':'')+e.n,phase:short?'post':'main',reps:0})});return st}
-function postCovers(d=today()){return postDone(d)||(S.set.postAdd&&S.wk.some(w=>w.date===d&&String(w.focus).startsWith('sess')&&!w.partial))}
+function postCovers(d=today()){return postDone(d)||S.wk.some(w=>w.date===d&&w.pre)}
 function postDone(d=today()){return S.wk.some(w=>w.date===d&&w.focus==='postura')}
 function postOffer(){sheet(`<div style="text-align:center"><div style="font-size:40px">🧘</div><h2 style="margin:4px 0">10 minuti di postura?</h2><p class="small mu">Adesso che sei caldo è il momento migliore: niente sudore, solo schiena, petto e anche. Puoi farla anche più tardi dalla Home.</p></div>
  <button class="btn" id="pon">${I('play')} Sì, adesso</button><button class="btn sec" id="plt" style="margin-top:8px">Più tardi</button>
@@ -2402,12 +2414,16 @@ function postOffer(){sheet(`<div style="text-align:center"><div style="font-size
 function postSheet(){sheet(`<h2 style="margin-top:0">${I('heart','ic gold')} Postura e schiena</h2><p class="small mu" style="margin-top:-4px">10 minuti senza sudare, da fare a casa: apri il petto, rinforzi la parte alta della schiena e sciogli anche e collo.${JB().k==='autista'?' Durante il turno usa la '+esc(JB().pause)+': 4 minuti di postura in piedi, vicino all\'auto.':''}</p>
  ${POSTURA.map(([id,a],i)=>{const e=EXM[id];return e?`<div class="mrow"><span>${i+1}. ${esc(e.n)}</span><b>${e.mode==='reps'?a+' rip.'+(e.side?' /lato':''):a+'″'+(e.side?' /lato':'')}</b></div>`:''}).join('')}
  <button class="btn" id="psgo" style="margin-top:10px">${I('play')} Inizia · ${estMin(buildPostura())} min</button>
- <label class="row" style="gap:10px;margin-top:12px;align-items:center"><input type="checkbox" id="psadd" ${S.set.postAdd?'checked':''} style="width:22px;height:22px"><span class="small">Aggiungi 4 minuti di postura alla fine di ogni sessione A, B e C</span></label>
+ <label>Prima delle sessioni A, B e C (5 esercizi)</label><div class="seg" id="pspp">${[['ask','Chiedimelo'],['always','Sempre'],['never','Mai']].map(([k,n])=>`<button data-pp="${k}" class="${(S.set.prePost||'ask')===k?'on':''}">${n}</button>`).join('')}</div>
  <label class="row" style="gap:10px;margin-top:8px;align-items:center"><input type="checkbox" id="psask" ${S.set.postAsk!==false?'checked':''} style="width:22px;height:22px"><span class="small">Dopo l'allenamento chiedimi se fare i 10′ di postura</span></label>
  <div class="hint">Se hai una scoliosi o un dolore alla schiena, fatti indicare da un fisioterapista quali esercizi vanno bene per te: questa routine è per la postura in generale.</div>`,(el,close)=>{
   el.querySelector('#psgo').onclick=()=>{close();startPlayer(buildPostura(),{kind:'workout',focus:'postura',dur:10})};
   el.querySelector('#psask').onchange=e=>{S.set.postAsk=e.target.checked;save()};
-  el.querySelector('#psadd').onchange=e=>{S.set.postAdd=e.target.checked;save();toast(S.set.postAdd?'Postura aggiunta a fine sessione':'Postura tolta dalle sessioni')}})}
+  el.querySelectorAll('[data-pp]').forEach(b=>b.onclick=()=>{S.set.prePost=b.dataset.pp;save();el.querySelectorAll('[data-pp]').forEach(x=>x.classList.toggle('on',x===b))})})}
+function preAsk(go){const n=Math.round(estSecs(buildPre(bwHome(homeFocus||'sessA')))/60)||5;sheet(`<div style="text-align:center"><div style="font-size:40px">🧘</div><h2 style="margin:4px 0">Vuoi fare la postura prima?</h2><p class="small mu">5 esercizi per la schiena, circa ${n} minuti, poi parte l'allenamento. Nessun esercizio si ripete: quelli già nella scheda li fai solo lì.</p></div>
+ <button class="btn" id="pyes">${I('play')} Sì, postura + allenamento</button><button class="btn sec" id="pno" style="margin-top:8px">No, solo allenamento</button>
+ <label class="row" style="gap:10px;margin-top:12px;align-items:center;justify-content:center"><input type="checkbox" id="prem" style="width:20px;height:20px"><span class="small mu">Ricorda la mia scelta</span></label>`,(el,c)=>{
+ const pick=v=>{if(el.querySelector('#prem').checked){S.set.prePost=v?'always':'never';save()}c();go(v)};el.querySelector('#pyes').onclick=()=>pick(true);el.querySelector('#pno').onclick=()=>pick(false)})}
 
 /* ---------- MODIFICA LA SCHEDA ---------- */
 const HARDER=Object.fromEntries(Object.entries(EASIER).map(([a,b])=>[b,a]));
@@ -2736,7 +2752,7 @@ function settings(back){
  <label>Quanto ti senti sicuro</label><button class="btn sec" id="scfg">${I('target')} Per gruppo di esercizi</button>
  <label>Recuperi tra le serie</label><div class="seg" id="srs">${[['brevi','Brevi'],['normali','Normali'],['lunghi','Lunghi']].map(([k,n])=>`<button data-rs="${k}" class="${(S.set.rest||'brevi')===k?'on':''}">${n}</button>`).join('')}</div>
  <label>Pausa per cambiare esercizio</label><div class="seg" id="schg">${[15,30,45].map(v=>`<button data-chg="${v}" class="${(S.set.chg||30)===v?'on':''}">${v}″</button>`).join('')}</div>
- <label>Postura</label><button class="btn sec" id="spost">${I('heart')} Postura e schiena${S.set.postAdd?' · aggiunta alle sessioni':''}</button>
+ <label>Postura</label><button class="btn sec" id="spost">${I('heart')} Postura e schiena${S.set.prePost==='always'?' · prima delle sessioni':''}</button>
  <label>Musica di sottofondo</label><button class="btn sec" id="smus">♪ Le mie canzoni</button>
  <label>Ritmo dell'omino</label><div class="seg" id="spc">${Object.entries(PACES).map(([k,v])=>`<button data-pc="${k}" class="${(S.set.pace||'lento')===k?'on':''}">${v[1][0].toUpperCase()+v[1].slice(1)}</button>`).join('')}</div>
  <label>Livello</label><div class="seg" id="slv">${['Principiante','Intermedio','Avanzato'].map((n,i)=>`<button data-l="${i+1}" class="${S.level===i+1?'on':''}">${n}</button>`).join('')}</div>
@@ -2787,6 +2803,7 @@ function settings(back){
  });
 }
 
+try{if(S.set&&S.set.postAdd){S.set.prePost='always';delete S.set.postAdd;save()}}catch(e){}setTimeout(()=>{try{if(S.set.mauto!==false&&MUS.msrc()==='radio'&&!MUS.on)MUS.prep()}catch(e){}},5000);
 render();
 if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
 </script><script>
