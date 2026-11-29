@@ -1181,7 +1181,18 @@ function buildWorkout(focus,D,loc){
 }
 function buildPausa(){const st=[];const pl=pausaList().filter(id=>!blocked(EXM[id]));pl.forEach((id,i)=>{const e=EXM[id];st.push({type:'switch',ex:e,secs:5});st.push({type:'work',ex:e,secs:e.side?50:35,label:JB().pause+' · '+(i+1)+'/'+pl.length,phase:'warm'})});return st}
 function buildSingle(e){const st=[];for(let s=1;s<=3;s++){st.push({type:'rest',secs:s===1?8:[35,30,25][level()-1],ex:e});st.push({type:'work',ex:e,secs:workSecs(e),label:'Serie '+s+'/3',phase:'main',reps:e.mode==='reps'?workAmt(e):0})}return st}
-function estMin(steps){return Math.round(steps.reduce((a,s)=>a+s.secs,0)/60)}
+function estSecs(steps,meta){return prepSteps(steps.map(x=>({...x})),meta||{kind:'x'}).reduce((a,s)=>a+(s.secs||0),0)}
+function estMin(steps,meta){return Math.round(estSecs(steps,meta)/60)}
+function fitDur(st,D){if(!D||D<10)return st;const T=D*60,tol=90;const groups=()=>{const g=[];st.forEach((x,i)=>{if(x.phase!=='main'||!(x.type==='set'||(x.type==='work'&&/serie \d+\/\d+/.test(x.label||''))))return;const l=g[g.length-1];if(l&&l.id===x.ex.id&&l.last===i-2)l.idx.push(i),l.last=i;else g.push({id:x.ex.id,idx:[i],last:i})});return g};
+ const relabel=gr=>{const n=gr.idx.length;gr.idx.forEach((i,k)=>{const x=st[i];if(x.type==='set'){x.setNo=k+1;x.sets=n}else x.label=x.label.replace(/serie \d+\/\d+/,'serie '+(k+1)+'/'+n)})};
+ let guard=0,added={};
+ while(estSecs(st)<T-tol&&guard++<40){const g=groups().filter(x=>x.idx.length<5&&(added[x.id]||0)<2).sort((a,b)=>(added[a.id]||0)-(added[b.id]||0)||a.idx.length-b.idx.length)[0];if(!g)break;
+  const li=g.idx[g.idx.length-1],pr=st[li-1],rs=pr&&pr.type==='rest'&&g.idx.length>1?pr.secs:60;st.splice(li+1,0,{type:'rest',secs:rs,ex:st[li].ex,kg:st[li].kg},{...st[li],last:null});added[g.id]=(added[g.id]||0)+1;g.idx.push(li+2);relabel(groups().find(x=>x.idx.includes(li+2)))}
+ guard=0;while(estSecs(st)>T+tol&&guard++<40){const g=groups().filter(x=>x.idx.length>2).sort((a,b)=>b.idx.length-a.idx.length)[0];if(!g)break;const li=g.idx[g.idx.length-1];st.splice(li-1,2);relabel(groups().find(x=>x.id===g.id&&x.idx.includes(g.idx[0]))||{idx:[]})}
+ if(estSecs(st)<T-tol){const eq=LOCS[S.loc].eq;const pool=['climber','deadbug','ponte','plank','birddog','crunchinv'].map(i=>EXM[i]).filter(e=>e&&!blocked(e)&&e.req.every(r=>eq.includes(r))&&!(e.id==='climber'&&confFor('jump')===0)).slice(0,3);
+  if(pool.length){let ci=st.findIndex(x=>x.phase==='cool');if(ci>0&&st[ci-1].type==='switch')ci--;if(ci<0)ci=st.length;let r=0;
+   while(estSecs(st)<T-tol&&r<6){r++;const blk=[];pool.forEach((e,i)=>{blk.push({type:'rest',secs:i===0?(r===1?30:60):15,ex:e});blk.push({type:'work',ex:e,secs:40,label:'Circuito extra · giro '+r,phase:'main'})});st.splice(ci,0,...blk);ci+=blk.length}}}
+ return st}
 
 
 /* ---------- massa e tono ---------- */
@@ -2046,7 +2057,7 @@ let TODO_X='';let homeDur=20,homeFocus=null,durTouched=false,homeShort=null;
 function shortify(st){const keepW=new Set();const ex=[];let warm=0;st.forEach((x,i)=>{if(x.type!=='work'&&x.type!=='set')return;if(x.phase==='warm'){if(warm<2){keepW.add(i);warm++}return}if(x.phase!=='main'||/^Velocità/.test(x.label||''))return;const id=x.ex.id;if(!ex.includes(id)){if(ex.length>=3)return;ex.push(id)}const n=[...keepW].filter(j=>st[j].ex.id===id&&st[j].phase==='main').length;if(n<2)keepW.add(i)});
  const out=[];st.forEach((x,i)=>{if(keepW.has(i)){let j=i-1;const pre=[];while(j>=0&&st[j].type!=='work'&&st[j].type!=='set'){pre.unshift(st[j]);j--}out.push(...pre,x)}});return out}
 function noJumps(st){if(confFor('jump')!==0)return st;const J=['jumpsquat','pogo','atterraggio'];const o=[];st.forEach(x=>{if(x.ex&&J.includes(x.ex.id)&&(x.type==='work'||x.type==='set'))return;o.push(x)});return o.filter((x,i)=>!((x.type==='rest'||x.type==='switch')&&o[i+1]&&(o[i+1].type==='rest'||o[i+1].type==='switch')))}
-function bwHome(fc){let st=applyEdits(noJumps(buildWorkout(fc,homeDur,S.loc)),fc);if(S.set.postAdd&&String(fc).startsWith('sess'))st=st.concat(buildPostura(true));return homeShort===today()&&String(fc).startsWith('sess')?shortify(st):st}
+function bwHome(fc){let st=applyEdits(noJumps(buildWorkout(fc,homeDur,S.loc)),fc);if(String(fc).startsWith('sess')||(FOCUS[fc]&&FOCUS[fc].mass))st=fitDur(st,homeDur);if(S.set.postAdd&&String(fc).startsWith('sess'))st=st.concat(buildPostura(true));return homeShort===today()&&String(fc).startsWith('sess')?shortify(st):st}
 function vHome(m){
  if(!vHome.ran||vHome.ran!==today()){vHome.ran=today();setTimeout(()=>{const msgs=[];const j=jollyCheck();if(j)msgs.push('Giorno jolly usato per '+fmt(j)+': la serie continua');const ld=checkLoad();if(ld)msgs.push(ld.t==='deload'?'Settimana leggera anticipata: '+ld.why:'Acceleratore attivo: '+ld.why);const ca=adaptCalories();if(ca)msgs.push('Calorie '+(ca.d>0?'+':'')+ca.d+' kcal: '+ca.why);if(msgs.length){sheet(`<h2 style="margin-top:0">Aggiornamenti</h2>${msgs.map(t=>`<div class="card small" style="padding:10px 12px">${esc(t)}</div>`).join('')}<button class="btn" id="upok">Ok</button>`,(e,c)=>{e.querySelector('#upok').onclick=()=>{c();render()}})}},600)}
  const d=today(),pl=planFor(d),fc=homeFocus||pl.focus,F=FOCUS[fc];if(!durTouched)homeDur=F.mass?recDur():20;const ph=phaseOf();
@@ -2232,13 +2243,16 @@ function exDetail(e){
 /* ---------- PLAYER ---------- */
 let PL=null,wakeLock=null;
 async function keepAwake(on){try{if(on&&navigator.wakeLock)wakeLock=await navigator.wakeLock.request('screen');else if(wakeLock){wakeLock.release();wakeLock=null}}catch(e){}}
-function startPlayer(steps,meta){MUS.hint=meta&&(meta.focus==='postura'||meta.kind==='pausa')?'calma':'carica';
- unlockAudio();keepAwake(true);COACH.prime();
- const rk={brevi:0.65,normali:0.85,lunghi:1}[S.set.rest||'brevi'];steps.forEach(x=>{if(x.type==='rest'&&x.secs>=25)x.secs=Math.max(20,Math.round(x.secs*rk/5)*5)});
+function prepSteps(steps,meta){const rk={brevi:0.65,normali:0.85,lunghi:1}[S.set.rest||'brevi'];steps.forEach(x=>{if(x.type==='rest'&&x.secs>=25)x.secs=Math.max(20,Math.round(x.secs*rk/5)*5)});
  {const m=[];steps.forEach((x,i)=>{if(x.type==='switch'){const n=steps[i+1];if(n&&n.type==='rest'){n.newEx=true;return}m.push({type:'rest',secs:Math.max(5,x.secs||5),ex:x.ex,newEx:true});return}m.push(x)});steps.length=0;steps.push(...m)}
  if(meta.kind!=='pausa'&&meta.focus!=='postura'){const chg=S.set.chg||30;steps.forEach((x,i)=>{if(x.type!=='rest')return;const nx=steps.slice(i+1).find(y=>y.type==='work'||y.type==='set');const pv=steps.slice(0,i).reverse().find(y=>y.type==='work'||y.type==='set');if(nx&&pv&&pv.ex.id!==nx.ex.id)x.newEx=true;if(nx&&pv&&nx.phase==='main'&&pv.ex.id!==nx.ex.id&&x.secs<chg)x.secs=chg})}
+ return steps}
+function startPlayer(steps,meta){MUS.hint=meta&&(meta.focus==='postura'||meta.kind==='pausa')?'calma':'carica';
+ unlockAudio();keepAwake(true);COACH.prime();
+ prepSteps(steps,meta);
  const el=document.createElement('div');el.className='player';document.body.appendChild(el);
  PL={log:[],layer:openLayer(playerBack),mass:{},steps,meta,i:0,rem:steps[0].secs,paused:false,last:performance.now(),el,start:Date.now(),lastBeep:-1,halfDone:false,worked:0};
+
  el.innerHTML=`<div class="row between"><button class="chip" id="px" aria-label="Chiudi">${I('x')}</button><span class="small mu" id="plab" style="flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px"></span><div class="row" style="gap:6px">${hrChip('phr')}<button class="chip" id="pvoice" aria-label="Voce" style="padding:7px">${I(S.set.voice!==false?'vol':'voloff')}</button>${CAM_OK?`<button class="chip" id="pcam" aria-label="Fotocamera" style="padding:7px">${I('cam')}</button>`:''}<span class="small mu" id="pcount"></span></div></div>
  <div class="pbar" style="margin:10px 0"><i id="ppr"></i></div>
  <div id="ptitle" style="font:700 28px 'Barlow Condensed',sans-serif;text-align:center"></div>
