@@ -2112,7 +2112,9 @@ function vHome(m){
  ${(()=>{const m=S.meas.filter(x=>x.peso).sort((a,b)=>a.date.localeCompare(b.date)).pop();const todo=[];
   if(progWeek()===8||(progWeek()===1&&cycleInfo(1)))todo.push(['repb','medal',progWeek()===8?'Ultima settimana del ciclo: guarda il resoconto':'Ciclo completato: guarda il resoconto']);
   if(retest)todo.push(['rt','target','Rifai il test di livello (4 settimane)']);
-  if(S.prof&&S.prof.h&&(!m||diffD(m.date,today())>=7))todo.push(['weigh','ruler','Pesata della settimana']);
+  {const mon=monday(today()),di=dIdx(today());if(!S.meas.some(x=>x.peso&&x.date>=mon))todo.push(['weigh','ruler',di===0?'Pesata del lunedì · appena sveglio, prima di colazione':'Pesata della settimana · ancora da fare'+(m?' <span class="dim">(ultima '+String(m.peso).replace('.',',')+' kg)</span>':'')]);
+   const dn=Object.values(sessDone(mon)),rem=['A','B','C'].filter(x=>!dn.includes(x)),left=7-di;if(rem.length&&!(S.wplan&&!S.wplan[mon]&&di===0))todo.push(['wsess','cal','Sessioni '+dn.length+'/3 · '+(rem.length===1?'manca la '+rem[0]:'mancano '+rem.join(', ').replace(/, ([^,]*)$/,' e $1'))+' <span class="dim">('+left+(left===1?' giorno':' giorni')+')</span>']);
+   if(SP().legs&&di>=3&&injWeek()<2)todo.push(['winj','target','Anti-infortunio '+injWeek()+'/2 questa settimana · 10′'])}
   if(!S.body)todo.push(['bqh','target','Questionario: cosa vuoi migliorare?']);
   if(!S.dismissInstall)todo.push(['inst','info','Mettila sul telefono come un\'app']);
   return (todo.length||TODO_X.trim())?`<div class="card todo-card"><div class="small gold" style="padding-top:8px">Da fare</div>${TODO_X}${todo.map(([id,ic,t])=>`<button class="todo" id="${id}">${I(ic,'ic gold')}<span style="flex:1">${t}</span>${I('chev','ic dim')}</button>`).join('')}</div>`:''})()}
@@ -2143,7 +2145,7 @@ function vHome(m){
  if($('#repb'))$('#repb').onclick=()=>reportSheet(progWeek()===1?1:0);
  if($('#bqh'))$('#bqh').onclick=()=>bodyQuiz(render);
  if($('#chsh'))$('#chsh').onclick=chShare;
- if($('#weigh'))$('#weigh').onclick=measForm;
+ if($('#weigh'))$('#weigh').onclick=quickWeigh;if($('#wsess'))$('#wsess').onclick=()=>weekSheet(monday(today()));if($('#winj'))$('#winj').onclick=()=>{const b=$('#injq');b&&b.click()};
  if($('#runq'))$('#runq').onclick=runSheet;
  if($('#postq'))$('#postq').onclick=postSheet;
  bindCheckin();bindHabits();if($('#dextra'))$('#dextra').onclick=()=>$('#chg').click();if($('#dpost'))$('#dpost').onclick=()=>startPlayer(buildPostura(),{kind:'workout',focus:'postura',dur:10});if($('#deve'))$('#deve').onclick=eveningSheet;if($('#eve'))$('#eve').onclick=eveningSheet;if($('#cinre'))$('#cinre').onclick=()=>{S.ready=null;save();render()};habCheck();
@@ -2733,6 +2735,14 @@ async function loadPhotos(){const el=$('#phs');if(!el)return;const all=(await ID
  el.innerHTML=all.length?all.map(p=>`<button data-p="${p.id}" style="border:0;padding:0;background:none;color:var(--tx);text-align:left"><img src="${p.data}" alt="Foto ${esc(p.view)}"><div class="small dim">${fmt(p.date)} · ${esc(p.view)}</div></button>`).join(''):'<div class="empty" style="grid-column:1/-1">Nessuna foto.</div>';
  el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const p=all.find(x=>x.id===b.dataset.p);sheet(`<img src="${p.data}" style="width:100%;border-radius:12px"><div class="row between" style="margin-top:10px"><span class="mu">${fmt(p.date)} · ${esc(p.view)}</span><button class="chip" id="pdel">${I('trash')} Elimina</button></div>`,(s,close)=>{s.querySelector('#pdel').onclick=async()=>{await IDB.del(p.id);close();loadPhotos()}})})}
 function shrink(file){return new Promise(r=>{const fr=new FileReader();fr.onload=()=>{const img=new Image();img.onload=()=>{const k=Math.min(1,900/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);try{r(c.toDataURL('image/jpeg',0.75))}catch(e){r(null)}};img.onerror=()=>r(null);img.src=fr.result};fr.onerror=()=>r(null);fr.readAsDataURL(file)})}
+function quickWeigh(){const ms=S.meas.filter(x=>x.peso).sort((a,b)=>a.date.localeCompare(b.date)),last=ms[ms.length-1];let v=last?last.peso:(S.prof&&S.prof.w)||75;
+ sheet(`<div style="text-align:center"><div class="small gold">Pesata della settimana</div><h2 style="margin:4px 0">Quanto pesi oggi?</h2><p class="small mu" style="margin:0 0 12px">Sempre alle stesse condizioni: lunedì appena sveglio, dopo il bagno, prima di colazione.</p>
+ <div class="row" style="justify-content:center;gap:10px"><button class="chip" id="wm" style="width:52px;height:52px;font-size:24px">−</button><div><input id="wv" type="number" inputmode="decimal" step="0.1" value="${v}" style="width:120px;text-align:center;font:700 40px 'Barlow Condensed',sans-serif;background:transparent;border:0;color:#fff"><div class="small mu">kg</div></div><button class="chip" id="wp" style="width:52px;height:52px;font-size:24px">+</button></div>
+ ${last?`<p class="small dim">Ultima: ${String(last.peso).replace('.',',')} kg · ${fmt(last.date)}</p>`:''}</div>
+ <button class="btn" id="wsave">Salva peso</button><button class="btn ghost" id="wfull" style="margin-top:6px">Misure complete (vita, fianchi…)</button>`,(el,c)=>{const inp=el.querySelector('#wv');const st=d=>{v=Math.round(((parseFloat(String(inp.value).replace(',','.'))||v)+d)*10)/10;inp.value=v};
+ el.querySelector('#wm').onclick=()=>st(-0.1);el.querySelector('#wp').onclick=()=>st(0.1);el.querySelector('#wfull').onclick=()=>{c();measForm()};
+ el.querySelector('#wsave').onclick=()=>{const w=Math.round((parseFloat(String(inp.value).replace(',','.'))||0)*10)/10;if(w<30||w>250){toast('Controlla il peso');return}S.meas.push({id:uid(),date:today(),peso:w});save();c();render();
+  const dl=last?Math.round((w-last.peso)*10)/10:null;toast(dl==null?'Peso salvato ✓':'Peso salvato · '+(dl>0?'+':'')+String(dl).replace('.',',')+' kg dall\'ultima volta')}})}
 function measForm(){
  const last=S.meas.slice().sort((a,b)=>a.date.localeCompare(b.date)).pop()||{};
  sheet(`<h2 style="margin-top:0">Nuova misura</h2><label>Data</label><input type="date" id="md" value="${today()}">
