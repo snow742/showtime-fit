@@ -151,6 +151,7 @@ input,select,textarea{background:#140B24;border-color:var(--line)}
 .sheet{animation:up .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{transform:translateY(60px);opacity:.3}}
 @media (prefers-reduced-motion:reduce){#main.enter>*,.sheet,#main.enter .ring-arc{animation:none}}
+.rest-hero{background:linear-gradient(160deg,#1D2C66 0%,#121A40 75%)!important;border:1.5px solid #6E8BFF!important}
 .done-hero{background:linear-gradient(160deg,#1E4A12 0%,#12300B 75%)!important;border:1.5px solid #97C459!important;box-shadow:0 0 22px rgba(151,196,89,.45),inset 0 0 18px rgba(151,196,89,.18)!important}
 .done-ck{width:48px;height:48px;border-radius:50%;background:#97C459;color:#12300B;display:flex;align-items:center;justify-content:center;flex:none;box-shadow:0 0 16px rgba(151,196,89,.7)}.done-ck svg{width:28px;height:28px;stroke-width:3}
 #pfig{position:relative}#pfig>.fig{width:100%;height:100%;max-height:100%}
@@ -1401,9 +1402,14 @@ function buildSession(L,D,loc){
  return steps;
 }
 function sessDone(mon){const o={};S.wk.filter(w=>monday(w.date)===mon&&/^sess[ABC]$/.test(w.focus)&&!w.partial).forEach(w=>{o[w.date]=w.focus.slice(4)});return o}
+let PWC={};
+function trainLogged(d){return S.wk.some(w=>w.date===d&&!w.partial&&w.kind!=='pausa'&&w.focus!=='postura'&&w.focus!=='mobilita')||S.calLog.some(c=>c.date===d)||(S.runs||[]).some(r=>r.date===d)}
+function isRestDay(d){const mon=monday(d);if(!PWC[mon])PWC[mon]=planWeek(mon);const x=PWC[mon][d];return !!(x&&x.restFull)}
+function restAvail(){const used=Object.keys(S.restUse||{}).length;return Math.max(0,(S.restBonus||[]).length-used)}
 function planWeek(mon){
  const days=[...Array(7)].map((_,i)=>addD(mon,i)),t=today();const dd=sessDone(mon);const doneSet=new Set(Object.values(dd));
- const free=days.filter(d=>d>=t&&!isCalcio(d)&&!dd[d]&&!((S.skip||{})[d]));const rem=['A','B','C'].filter(x=>!doneSet.has(x));
+ const RU=S.restUse||{};const free=days.filter(d=>d>=t&&!isCalcio(d)&&!dd[d]&&!((S.skip||{})[d])&&!RU[d]);
+ const preT=[-3,-2,-1].map(i=>addD(mon,i)).filter(trainLogged);const runPen=dset=>{const T=new Set(days.filter(d=>isCalcio(d)||dd[d]||(d<t&&trainLogged(d))).concat(dset,preT));let run=0,pen=0;for(let i=-3;i<7;i++){if(T.has(addD(mon,i))){run++;if(run>=4)pen+=5}else run=0}return pen};const rem=['A','B','C'].filter(x=>!doneSet.has(x));
  let best=null,bs=-1e9;
  const k=Math.min(rem.length,free.length);
  const combos=(arr,n,st=0,cur=[],out=[])=>{if(cur.length===n){out.push(cur.slice());return out}for(let i=st;i<arr.length;i++){cur.push(arr[i]);combos(arr,n,i+1,cur,out);cur.pop()}return out};
@@ -1414,7 +1420,7 @@ function planWeek(mon){
     const sp=SP();if(x==='A'){if(nx)sc-=sp.legs?3:0.5;if(pv)sc-=sp.legs?3:0.5;if(sp.legs&&isCalcio(addD(d,2)))sc-=0.3}
     if(x==='B'&&nx&&sp.upper)sc-=2.5;
     if(x==='C'&&nx)sc+=sp.upper?-1.5:2;if((x==='B'||x==='C')&&pv)sc+=0.5;sc-=0.15*days.indexOf(d)});
-   dset.forEach(d=>{if(postNight(d))sc-=4;if(shiftOf(d)==='N')sc-=0.4});for(let i=1;i<k;i++)if(diffD(dset[i-1],dset[i])===1)sc-=2;
+   sc-=runPen(dset);dset.forEach(d=>{if(postNight(d))sc-=4;if(shiftOf(d)==='N')sc-=0.4});for(let i=1;i<k;i++)if(diffD(dset[i-1],dset[i])===1)sc-=2;
    for(let i=1;i<k;i++)if(ass[i-1]<ass[i])sc+=0.5;
    if(sc>bs){bs=sc;best={dset,ass}}}}
  const res={};
@@ -1427,7 +1433,11 @@ function planWeek(mon){
   else if(postNight(d))res[d]={focus:'mobilita',why:'Dopo il turno di notte: recupero e mobilità'};
   else if(isCalcio(addD(d,-1)))res[d]={focus:'mobilita',why:'Ieri '+SP().w+': recupero e mobilità'};
   else res[d]={focus:'mobilita',why:d<t?'Riposo':'Riposo attivo: mobilità leggera',rest:true};
+  if(RU[d]&&!dd[d])res[d]={focus:'mobilita',why:'Riposo bonus',rest:true,restFull:true,bonusUse:true};
  });
+ {let run=0;for(let i=-3;i<7;i++){const d=addD(mon,i),x=res[d];const tr=i<0?trainLogged(d):(x&&(x.done||x.calcio||/^sess/.test(x.focus)))||(d<t&&trainLogged(d));
+  if(i>=0&&run>=3){if(x.calcio){x.bonus=true;x.why+=' · doveva essere riposo: lo recuperi come bonus'}else if(!tr&&!x.done){Object.assign(x,{focus:'mobilita',why:'Riposo: 3 giorni di allenamento di fila',rest:true,restFull:true})}}
+  if(i>=0&&res[d].restFull)run=0;else run=tr?run+1:0}}
  return res;
 }
 
@@ -1924,7 +1934,7 @@ function shopSheet(){sheet('<div id="sh"></div>',(el,close)=>{const box=el.query
 
 /* streak e medaglie */
 function activeDays(){const s=new Set();S.wk.forEach(w=>s.add(w.date));S.pauses.forEach(p=>s.add(p));S.calLog.forEach(c=>s.add(c.date));return s}
-function streak(){const a=activeDays();const J=new Set(S.jollyUsed||[]);let d=today();if(!a.has(d))d=addD(d,-1);let n=0;while(a.has(d)||J.has(d)){if(a.has(d))n++;d=addD(d,-1)}return n}
+function streak(){PWC={};const a=activeDays();const J=new Set(S.jollyUsed||[]);let d=today();if(!a.has(d))d=addD(d,-1);let n=0;while(a.has(d)||J.has(d)||(diffD(d,today())<60&&isRestDay(d))){if(a.has(d))n++;d=addD(d,-1)}return n}
 function jollyCheck(){const a=activeDays();const y=addD(today(),-1),yy=addD(today(),-2);if(a.has(y)||(S.jollyUsed||[]).includes(y))return null;if((a.has(yy)||(S.jollyUsed||[]).includes(yy))&&S.jolly>0){S.jolly--;S.jollyUsed.push(y);save();return y}return null}
 function jollyEarn(){const st=streak();if(st>0&&st%7===0&&S.jolly<2&&!(S.jollyEarned||[]).includes(today())){S.jolly++;S.jollyEarned=[...(S.jollyEarned||[]),today()].slice(-10);save();return true}return false}
 function bestStreak(){const a=[...activeDays()].sort();let best=0,cur=0,prev=null;for(const d of a){cur=(prev&&diffD(prev,d)===1)?cur+1:1;best=Math.max(best,cur);prev=d}return best}
@@ -2082,20 +2092,26 @@ function shortify(st){const keepW=new Set();const ex=[];let warm=0;st.forEach((x
  const out=[];st.forEach((x,i)=>{if(keepW.has(i)){let j=i-1;const pre=[];while(j>=0&&st[j].type!=='work'&&st[j].type!=='set'){pre.unshift(st[j]);j--}out.push(...pre,x)}});return out}
 function noJumps(st){if(confFor('jump')!==0)return st;const J=['jumpsquat','pogo','atterraggio'];const o=[];st.forEach(x=>{if(x.ex&&J.includes(x.ex.id)&&(x.type==='work'||x.type==='set'))return;o.push(x)});return o.filter((x,i)=>!((x.type==='rest'||x.type==='switch')&&o[i+1]&&(o[i+1].type==='rest'||o[i+1].type==='switch')))}
 function bwHome(fc){let st=applyEdits(noJumps(buildWorkout(fc,homeDur,S.loc)),fc);if(String(fc).startsWith('sess')||(FOCUS[fc]&&FOCUS[fc].mass))st=fitDur(st,homeDur);return homeShort===today()&&String(fc).startsWith('sess')?shortify(st):st}
+function restHero(pl){const tm=addD(today(),1),p2=planFor(tm),ts=isCalcio(tm),tt=planTime(tm);
+ return `<div class="hero rest-hero"><div class="row" style="gap:12px"><div style="font-size:40px;line-height:1">😴</div><div style="flex:1;min-width:0"><div style="font:700 26px/1.05 'Barlow Condensed',sans-serif">Oggi riposo</div><div class="small" style="color:#BFD3FF;margin-top:2px">${esc(pl.why)}</div></div></div>
+ <div class="small" style="margin:12px 0 10px;color:#DCE6FF">Il muscolo cresce mentre recuperi: niente allenamento. Se ti va, solo postura per la schiena, senza sudare.</div>
+ <button class="btn sec" id="rpost">🧘 Postura 10′ · facoltativa</button><button class="btn ghost" id="rtrain" style="margin-top:6px">Voglio allenarmi lo stesso</button>
+ <div class="small" style="margin-top:10px;color:#BFD3FF">Domani: ${ts?esc(SP().n)+(sportTime(tm)?' alle '+sportTime(tm):''):esc(FOCUS[p2.focus].n)+(tt?' alle '+tt:'')}</div></div>`}
+function bonusCard(pl){const n=restAvail();if(!n||pl.restFull||pl.done||pl.calcio||homeFocus)return '';return `<button class="card row" id="rbonus" style="width:100%;gap:10px;text-align:left;border:1px solid #6E8BFF;color:inherit"><span style="font-size:26px">🎁</span><span style="flex:1"><b>${n===1?'Hai un riposo bonus':'Hai '+n+' riposi bonus'}</b><span class="small mu" style="display:block">Guadagnato giocando nel giorno di riposo · tocca per usarlo oggi</span></span>${I('chev','ic dim')}</button>`}
 function vHome(m){
- if(!vHome.ran||vHome.ran!==today()){vHome.ran=today();setTimeout(()=>{const msgs=[];const j=jollyCheck();if(j)msgs.push('Giorno jolly usato per '+fmt(j)+': la serie continua');const ld=checkLoad();if(ld)msgs.push(ld.t==='deload'?'Settimana leggera anticipata: '+ld.why:'Acceleratore attivo: '+ld.why);const ca=adaptCalories();if(ca)msgs.push('Calorie '+(ca.d>0?'+':'')+ca.d+' kcal: '+ca.why);if(msgs.length){sheet(`<h2 style="margin-top:0">Aggiornamenti</h2>${msgs.map(t=>`<div class="card small" style="padding:10px 12px">${esc(t)}</div>`).join('')}<button class="btn" id="upok">Ok</button>`,(e,c)=>{e.querySelector('#upok').onclick=()=>{c();render()}})}},600)}
+ if(!vHome.ran||vHome.ran!==today()){vHome.ran=today();setTimeout(()=>{const msgs=[];{const y=addD(today(),-1);S.restBonus=S.restBonus||[];PWC={};const py=planWeek(monday(y))[y];if(py&&py.bonus&&isCalcio(y)&&!S.restBonus.includes(y)){S.restBonus.push(y);save();msgs.push('Ieri doveva essere riposo ma hai giocato: hai un riposo bonus da usare quando vuoi')}}const j=jollyCheck();if(j)msgs.push('Giorno jolly usato per '+fmt(j)+': la serie continua');const ld=checkLoad();if(ld)msgs.push(ld.t==='deload'?'Settimana leggera anticipata: '+ld.why:'Acceleratore attivo: '+ld.why);const ca=adaptCalories();if(ca)msgs.push('Calorie '+(ca.d>0?'+':'')+ca.d+' kcal: '+ca.why);if(msgs.length){sheet(`<h2 style="margin-top:0">Aggiornamenti</h2>${msgs.map(t=>`<div class="card small" style="padding:10px 12px">${esc(t)}</div>`).join('')}<button class="btn" id="upok">Ok</button>`,(e,c)=>{e.querySelector('#upok').onclick=()=>{c();render()}})}},600)}
  const d=today(),pl=planFor(d),fc=homeFocus||pl.focus,F=FOCUS[fc];if(!durTouched)homeDur=F.mass?recDur():20;const ph=phaseOf();
  const st=streak(),wkSet=!!S.calW[monday(d)];
  const steps=bwHome(fc);const nEx=new Set(steps.filter(s=>(s.type==='work'||s.type==='set')&&s.phase==='main').map(s=>s.ex.id)).size;
  const lastT=S.tests[S.tests.length-1];const retest=lastT&&diffD(lastT.date,d)>=28;
  const doneToday=S.wk.some(w=>w.date===d);
  m.innerHTML=`<div class="row between"><span class="mu">${GGL[dIdx(d)]} ${fmt(d)}</span><div class="row"><span class="gold row" style="gap:4px">${I('flame')} ${st} ${st===1?'giorno':'giorni'}</span><button class="chip" id="set" aria-label="Impostazioni" style="padding:7px">${I('set')}</button></div></div>
- <h1 style="margin-top:8px">${pl.done&&!homeFocus?'Ottimo lavoro oggi, '+esc(S.name)+'!':'Ciao '+esc(S.name)+', '+G('pronto','pronta')+' a muoverti?'}</h1>
+ <h1 style="margin-top:8px">${pl.done&&!homeFocus?'Ottimo lavoro oggi, '+esc(S.name)+'!':pl.restFull&&!homeFocus?'Giornata di recupero, '+esc(S.name):'Ciao '+esc(S.name)+', '+G('pronto','pronta')+' a muoverti?'}</h1>
  <div class="chips" style="margin-bottom:12px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px">${S.locs.map(l=>`<button class="chip ${S.loc===l.id?'on':''}" data-loc="${l.id}" style="flex:none">${I(l.ic||'home')} ${esc(l.n)}</button>`).join('')}<button class="chip" id="plm" style="flex:none" aria-label="Gestisci luoghi">${I('plus')} Luoghi</button></div>
  ${!S.wk.length&&progWeek()>1&&!S.noRestartAsk?`<div class="card" style="border:1px solid var(--gold)"><b>Inizi oggi?</b><div class="small mu" style="margin:2px 0 8px">Il programma risulta già alla settimana ${progWeek()} di 8. Se oggi è il tuo primo giorno, riparti dalla settimana 1.</div><div class="grid2"><button class="btn" id="rst1">Sì, settimana 1</button><button class="btn sec" id="rst0">No, lascia così</button></div></div>`:''}
  ${(S.deloadUntil&&today()<=S.deloadUntil)?`<div class="note bad">${I('info','ic')} Settimana leggera fino al ${fmt(S.deloadUntil)}: meno serie, recuperi meglio.</div>`:boostOn()?`<div class="note okk">${I('bolt','ic')} Acceleratore attivo fino al ${fmt(S.boostUntil)}: sali di livello prima.</div>`:''}
- ${checkinCard()}
- ${pl.done&&!homeFocus?(()=>{const w=S.wk.filter(x=>x.date===d);const mins=w.reduce((a,x)=>a+(x.min||0),0);const tm=addD(d,1),p2=planFor(tm),F2=FOCUS[p2.focus],tt=planTime(tm),ts=isCalcio(tm);
+ ${checkinCard()}${bonusCard(pl)}
+ ${pl.restFull&&!pl.done&&!homeFocus?restHero(pl):pl.done&&!homeFocus?(()=>{const w=S.wk.filter(x=>x.date===d);const mins=w.reduce((a,x)=>a+(x.min||0),0);const tm=addD(d,1),p2=planFor(tm),F2=FOCUS[p2.focus],tt=planTime(tm),ts=isCalcio(tm);
   return `<div class="hero done-hero"><div class="row" style="gap:12px"><div class="done-ck">${I('check')}</div><div style="flex:1;min-width:0"><div style="font:700 24px/1.05 'Barlow Condensed',sans-serif">Allenamento di oggi completato</div><div class="small" style="color:#CFE8A9;margin-top:2px">${mins?mins+(mins===1?' minuto · ':' minuti · '):''}${esc(F.n)}</div></div></div>
   <div style="background:rgba(0,0,0,.22);border-radius:12px;padding:10px 12px;margin-top:12px"><div style="font-weight:700">Attendi domani per il nuovo allenamento</div><div class="small" style="color:#D9F2C0;margin-top:2px">Domani: ${ts?esc(SP().n)+(sportTime(tm)?' alle '+sportTime(tm):''):esc(F2.n)+(tt?' alle '+tt:'')}</div></div>
   <div class="row" style="gap:8px;margin-top:10px">${postDone()?'':`<button class="chip" id="dpost" style="flex:1;justify-content:center;background:#97C459;color:#12300B;font-weight:700">${I('heart')} Postura 10′</button>`}<button class="chip" id="dextra" style="flex:1;justify-content:center;background:rgba(255,255,255,.12);color:#fff">${I('plus')} Extra</button>${eveningDue()?`<button class="chip" id="deve" style="flex:1;justify-content:center;background:rgba(255,255,255,.12);color:#fff">${I('moon')} Com'è andata</button>`:''}</div></div>`})():''}
@@ -2163,7 +2179,10 @@ function vHome(m){
  if($('#repb'))$('#repb').onclick=()=>reportSheet(progWeek()===1?1:0);
  if($('#bqh'))$('#bqh').onclick=()=>bodyQuiz(render);
  if($('#chsh'))$('#chsh').onclick=chShare;
- if($('#weigh'))$('#weigh').onclick=quickWeigh;if($('#wsess'))$('#wsess').onclick=()=>weekSheet(monday(today()));if($('#winj'))$('#winj').onclick=()=>{const b=$('#injq');b&&b.click()};
+ if($('#weigh'))$('#weigh').onclick=quickWeigh;
+ if($('#rpost'))$('#rpost').onclick=()=>startPlayer(buildPostura(),{kind:'postura',focus:'postura',dur:10});
+ if($('#rtrain'))$('#rtrain').onclick=()=>{const dn=Object.values(sessDone(monday(today())));const r=['A','B','C'].find(x=>!dn.includes(x));homeFocus=r?'sess'+r:'mobilita';durTouched=false;render();toTop()};
+ if($('#rbonus'))$('#rbonus').onclick=()=>confirmBox('Usare il riposo bonus oggi? La sessione si sposta su un altro giorno.','Sì, riposo',()=>{S.restUse=S.restUse||{};S.restUse[today()]=true;save();homeFocus=null;render();toTop();toast('Riposo bonus attivato 😴')});if($('#wsess'))$('#wsess').onclick=()=>weekSheet(monday(today()));if($('#winj'))$('#winj').onclick=()=>{const b=$('#injq');b&&b.click()};
  if($('#runq'))$('#runq').onclick=runSheet;
  if($('#postq'))$('#postq').onclick=postSheet;
  bindCheckin();bindHabits();if($('#dextra'))$('#dextra').onclick=()=>$('#chg').click();if($('#dpost'))$('#dpost').onclick=()=>startPlayer(buildPostura(),{kind:'workout',focus:'postura',dur:10});if($('#deve'))$('#deve').onclick=eveningSheet;if($('#eve'))$('#eve').onclick=eveningSheet;if($('#cinre'))$('#cinre').onclick=()=>{S.ready=null;save();render()};habCheck();
@@ -2494,7 +2513,7 @@ function movedOn(d){return S.wk.some(w=>w.date===d&&w.focus!=='postura')||S.calL
 function habits(d=today()){return [
  {k:'water',ic:'💧',n:'Acqua',v:waterN(d),g:waterGoal(),txt:waterN(d)+' / '+waterGoal()+' bicchieri'},
  postCovers(d)?{k:'pause',ic:'🧘',n:JB().pause||'Pausa attiva',v:1,g:1,txt:'non serve oggi: hai fatto la postura'}:{k:'pause',ic:JB().k==='autista'?'🚗':'⏸',n:JB().pause||'Pausa attiva',v:pauseN(d),g:pauseGoal(d),txt:pauseN(d)+' / '+pauseGoal(d)},
- {k:'move',ic:'🔥',n:'Allenamento o '+(SP().none?'sport':SP().w),v:movedOn(d)?1:0,g:1,txt:movedOn(d)?'fatto':(planTime(d)?'alle '+planTime(d):'da fare')}]}
+ (()=>{PWC={};return isRestDay(d)&&!movedOn(d)})()?{k:'move',ic:'😴',n:'Riposo',v:1,g:1,txt:'oggi si recupera'}:{k:'move',ic:'🔥',n:'Allenamento o '+(SP().none?'sport':SP().w),v:movedOn(d)?1:0,g:1,txt:movedOn(d)?'fatto':(planTime(d)?'alle '+planTime(d):'da fare')}]}
 function habPct(d=today()){const h=habits(d);return h.reduce((a,x)=>a+Math.min(1,x.v/x.g),0)/h.length}
 function habCheck(){const d=today();S.habDone=S.habDone||[];if(habPct(d)>=1&&!S.habDone.includes(d)){S.habDone.push(d);if(S.habDone.length>400)S.habDone.shift();save();vib([60,40,120]);beep(1320,0.2);toast('Anello chiuso! +30 XP')}}
 function dayDots(){const mon=monday(today()),hd=new Set(S.habDone||[]);return [...Array(7)].map((_,i)=>{const d=addD(mon,i);const full=hd.has(d),act=movedOn(d);const c=full?'var(--gold)':act?'#8A63C9':'#2E1A52';return `<div style="flex:1;text-align:center"><div style="width:26px;height:26px;border-radius:13px;margin:0 auto;background:${c};${d===today()?'outline:2px solid #fff;outline-offset:1px':''}"></div><div class="dim" style="font-size:10px;margin-top:3px">${GG[i]}</div></div>`}).join('')}
@@ -2555,7 +2574,7 @@ function vWeek(m){
  ${days.map((d,i)=>{const pl=planFor(d);const on=set.includes(i);const done=S.wk.filter(w=>w.date===d);const cl=S.calLog.find(c=>c.date===d);
   const P2=planWeek(mon)[d];
   return `<div class="dayrow ${d===today()?'today':''}"><div class="dname"><span class="small dim">${GG[i]}</span><b>${pd(d).getDate()}</b></div>
-  <div style="flex:1;min-width:0"><div style="font-weight:600">${on||cl?'<span class="gold">'+esc(SP().n)+'</span>'+(cl?' · '+cl.tipo+' '+cl.min+'′':''):(P2.focus.startsWith('sess')?'<span style="background:var(--gold);color:#2A1A47;border-radius:6px;padding:0 6px;margin-right:6px">'+P2.focus.slice(4)+'</span>'+esc(SESS[P2.focus.slice(4)].n):(P2.rest?'<span class="dim">Riposo</span>':esc(FOCUS[P2.focus].n)))}</div><div class="small dim">${on||cl?'Prima: '+FOCUS.pre.n.toLowerCase()+(sportTime(d)?' · '+sportTime(d):''):esc(P2.done?'Fatta ✓':P2.why)}${!P2.done&&planTime(d)?' · <span class="gold">alle '+planTime(d)+'</span>':''}${shiftOf(d)&&shiftOf(d)!=='R'?' · '+SHIFTS[shiftOf(d)][0].toLowerCase():''}</div>${done.length?`<div class="small" style="color:var(--ok)">${I('check','ic')} ${done.map(w=>w.min+' min').join(' + ')}</div>`:''}</div>
+  <div style="flex:1;min-width:0"><div style="font-weight:600">${on||cl?'<span class="gold">'+esc(SP().n)+'</span>'+(cl?' · '+cl.tipo+' '+cl.min+'′':''):(P2.focus.startsWith('sess')?'<span style="background:var(--gold);color:#2A1A47;border-radius:6px;padding:0 6px;margin-right:6px">'+P2.focus.slice(4)+'</span>'+esc(SESS[P2.focus.slice(4)].n):(P2.restFull?'<span style="color:#8FA8FF">😴 Riposo</span>':P2.rest?'<span class="dim">Riposo attivo</span>':esc(FOCUS[P2.focus].n)))}</div><div class="small dim">${on||cl?'Prima: '+FOCUS.pre.n.toLowerCase()+(sportTime(d)?' · '+sportTime(d):''):esc(P2.done?'Fatta ✓':P2.why)}${!P2.done&&planTime(d)?' · <span class="gold">alle '+planTime(d)+'</span>':''}${shiftOf(d)&&shiftOf(d)!=='R'?' · '+SHIFTS[shiftOf(d)][0].toLowerCase():''}</div>${done.length?`<div class="small" style="color:var(--ok)">${I('check','ic')} ${done.map(w=>w.min+' min').join(' + ')}</div>`:''}</div>
   ${SP().none?'':`<button class="ball ${on?'on':''}" data-d="${i}" aria-label="Giorno di sport">${I('ball')}</button>`}</div>`}).join('')}
  <button class="btn sec" id="ics" style="margin-top:4px">${I('cal')} Metti le sessioni nel calendario</button>
  ${SP().none?'<!--':''}<div class="row between"><h2>Diario ${esc(SP().w)}</h2><button class="chip on" id="addc">${I('plus')} Aggiungi</button></div>
