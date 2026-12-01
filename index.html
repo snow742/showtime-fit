@@ -924,7 +924,7 @@ const RADIO={
   return this.wavOf(dd,SR,1)}
 };
 const MUS={au:null,gain:null,src:null,ids:[],i:0,on:false,url:null,ducked:false,dt:null,mode:null,hint:null,nx:null,busy:false,
- msrc(){return S.set.msrc||'radio'},
+ msrc(){return S.set.msrc||'spotify'},
  vol(){return (S.set.mvol!=null?S.set.mvol:0.6)},
  ensure(){if(this.au)return;unlockAudio();this.au=new Audio();this.au.preload='auto';this.au.setAttribute('playsinline','');this.au.onended=()=>{if(this.url&&this.au.src===this.url)this.next()};
   try{if(AC){this.src=AC.createMediaElementSource(this.au);this.gain=AC.createGain();this.gain.gain.value=this.vol();this.src.connect(this.gain);this.gain.connect(AC.destination)}}catch(e){this.gain=null}},
@@ -936,7 +936,7 @@ const MUS={au:null,gain:null,src:null,ids:[],i:0,on:false,url:null,ducked:false,
   if(!this.on)return false;await this.playBlob(tr.blob,tr.n);this.guard();this.prep();return true},
  async prep(){if(this.busy||this.nx)return;this.busy=true;try{this.nx=await RADIO.make(S.set.mst)}catch(e){}this.busy=false},
  async playBlob(blob,n){if(this.url)URL.revokeObjectURL(this.url);this.url=URL.createObjectURL(blob);this.au.src=this.url;this.cur=n;this.setG(this.ducked?this.vol()*0.18:this.vol(),0.05);try{await this.au.play();toast('♪ '+n)}catch(e){toast('Tocca di nuovo ♪ per far partire la musica')}this.emit()},
- async start(){if(this.msrc()==='radio')return this.startRadio();const l=await MDB.list();if(!l.length){return this.startRadio()}this.mode='mie';this.ensure();try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+ async start(){if(this.msrc()==='spotify'){openSpotify();return false}if(this.msrc()==='radio')return this.startRadio();const l=await MDB.list();if(!l.length){return this.startRadio()}this.mode='mie';this.ensure();try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
   this.ids=l.map(x=>x.id).sort(()=>Math.random()-0.5);this.i=0;this.on=true;await this.load();this.emit();return true},
  async load(){const it=await MDB.get(this.ids[this.i]);if(!it)return;if(this.url)URL.revokeObjectURL(this.url);this.url=URL.createObjectURL(it.blob);this.au.src=this.url;this.cur=it.n;this.setG(this.ducked?this.vol()*0.18:this.vol(),0.05);try{await this.au.play()}catch(e){toast('Tocca di nuovo ♪ per far partire la musica')}this.emit()},
  async next(){if(!this.on)return;if(this.mode==='radio'){const st=RADIO.pickSt(S.set.mst);let tr=this.nx&&this.nx.st===st?this.nx:null;this.nx=null;if(!tr){try{tr=await RADIO.make(st)}catch(e){return}}if(!this.on)return;await this.playBlob(tr.blob,tr.n);this.prep();return}if(!this.ids.length)return;this.i=(this.i+1)%this.ids.length;this.load()},
@@ -945,7 +945,13 @@ const MUS={au:null,gain:null,src:null,ids:[],i:0,on:false,url:null,ducked:false,
  guard(){clearInterval(this.wd);this.wd=setInterval(()=>this.heal(),1500)},
  toggle(){if(this.on)this.stop();else{this.unlock();this.start()}},
  subs:[],emit(){this.subs=this.subs.filter(f=>{try{return f()!==false}catch(e){return false}})}};
-function musicChip(id){return `<button class="chip ${MUS.on?'on':''}" id="${id}" style="padding:4px 12px;font-size:13px;${MUS.on?'':'background:transparent'}">♪ ${MUS.on?'Musica':'Musica'}</button>`}
+function spUri(){const u=String(S.set.spUrl||'').trim();const m=u.match(/(playlist|album|track|artist)[/:]([A-Za-z0-9]+)/);return m?'spotify:'+m[1]+':'+m[2]:'spotify:'}
+function openSpotify(){try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}const a=document.createElement('a');a.href=spUri();a.rel='noopener';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500)}
+function spotifyFirst(go){if(MUS.msrc()!=='spotify'||S.set.spAsk===false)return go();sheet(`<div style="text-align:center"><div style="font-size:40px">🎧</div><h2 style="margin:4px 0">Prima la musica</h2><p class="small mu">Apri Spotify, fai partire la tua playlist e torna qui. Il coach parla sopra la musica.</p></div>
+ <button class="btn" id="spo" style="background:#1DB954;color:#04190B">1 · Apri Spotify</button><button class="btn sec" id="spg" style="margin-top:8px">${I('play')} 2 · Inizia l'allenamento</button>
+ <label class="row" style="gap:10px;margin-top:12px;align-items:center;justify-content:center"><input type="checkbox" id="spn" style="width:20px;height:20px"><span class="small mu">Non chiederlo più</span></label>`,(el,c)=>{
+ el.querySelector('#spo').onclick=()=>{openSpotify();el.querySelector('#spg').classList.remove('sec')};el.querySelector('#spg').onclick=()=>{if(el.querySelector('#spn').checked){S.set.spAsk=false;save()}c();go()}})}
+function musicChip(id){if(MUS.msrc()==='spotify')return `<button class="chip" id="${id}" style="padding:4px 12px;font-size:13px;background:transparent;border-color:#1DB954">🎧 Spotify</button>`;return `<button class="chip ${MUS.on?'on':''}" id="${id}" style="padding:4px 12px;font-size:13px;${MUS.on?'':'background:transparent'}">♪ ${MUS.on?'Musica':'Musica'}</button>`}
 function musicBind(scope,id){const b=()=>scope.querySelector('#'+id);const wire=()=>{const x=b();if(!x)return false;x.onclick=()=>MUS.toggle();x.oncontextmenu=e=>{e.preventDefault();musicSheet()}};wire();
  MUS.subs.push(()=>{const x=b();if(!x||!document.body.contains(x))return false;x.outerHTML=musicChip(id);wire()})}
 function musicSheet(){sheet(`<div id="msh"></div>`,(el,close)=>{let busyT=null;const draw=async()=>{const l=await MDB.list();const src=MUS.msrc(),mst=S.set.mst||'auto';
@@ -954,23 +960,29 @@ function musicSheet(){sheet(`<div id="msh"></div>`,(el,close)=>{let busyT=null;c
   const mie=`<p class="small mu" style="margin-top:-2px">Aggiungi canzoni dal telefono (app File). Restano salvate qui.</p>
   <label class="btn" style="display:flex;align-items:center;justify-content:center;gap:8px">${I('plus')} Aggiungi canzoni<input type="file" id="madd" accept="audio/*" multiple style="display:none"></label>
   ${l.length?`<div style="margin-top:10px">${l.map(x=>`<div class="mrow"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.n)}</span><button class="chip" data-md="${x.id}" aria-label="Togli">${I('x')}</button></div>`).join('')}</div>`:'<p class="small dim" style="text-align:center;margin:12px 0">Nessuna canzone ancora.</p>'}`;
+  const sptf=`<p class="small mu" style="margin-top:-2px">Usi la tua musica di Spotify e il coach parla sopra. Incolla il link di una playlist (in Spotify: ··· → Condividi → Copia link): si aprirà quella, altrimenti si apre solo l'app.</p>
+   <input id="spu" placeholder="https://open.spotify.com/playlist/…" value="${esc(S.set.spUrl||'')}" style="width:100%">
+   <button class="btn" id="spopen" style="margin-top:8px;background:#1DB954;color:#04190B">🎧 Apri Spotify</button>
+   <label class="row" style="gap:10px;margin:10px 0 2px;align-items:center"><input type="checkbox" id="spask" ${S.set.spAsk!==false?'checked':''} style="width:22px;height:22px"><span class="small">Prima di ogni allenamento ricordami di far partire Spotify</span></label>
+   <div class="hint">Su iPhone: se quando parla il coach Spotify si mette in pausa, dimmelo e lo sistemiamo.</div>`;
   el.querySelector('#msh').innerHTML=`<h2 style="margin-top:0">♪ Musica</h2>
-  <div class="seg" style="display:flex;gap:6px;margin-bottom:10px"><button class="chip ${src==='radio'?'on':''}" data-src="radio" style="flex:1">Radio Showtime</button><button class="chip ${src==='mie'?'on':''}" data-src="mie" style="flex:1">Le mie canzoni</button></div>
-  ${src==='radio'?radio:mie}
+  <div class="seg" style="display:flex;gap:6px;margin-bottom:10px"><button class="chip ${src==='spotify'?'on':''}" data-src="spotify" style="flex:1">Spotify</button><button class="chip ${src==='mie'?'on':''}" data-src="mie" style="flex:1">Le mie</button><button class="chip ${src==='radio'?'on':''}" data-src="radio" style="flex:1">Radio</button></div>
+  ${src==='spotify'?sptf:src==='radio'?radio:mie}
   ${MUS.on&&MUS.cur?`<div class="card small" style="padding:10px 12px;margin-top:8px">In onda: <b class="gold">${esc(MUS.cur)}</b></div>`:''}
-  <label class="row" style="gap:10px;margin:10px 0 2px;align-items:center"><input type="checkbox" id="mauto" ${S.set.mauto!==false?'checked':''} style="width:22px;height:22px"><span class="small">Parte da sola quando inizi l'allenamento o la corsa</span></label>
+  ${src==='spotify'?'':`  <label class="row" style="gap:10px;margin:10px 0 2px;align-items:center"><input type="checkbox" id="mauto" ${S.set.mauto!==false?'checked':''} style="width:22px;height:22px"><span class="small">Parte da sola quando inizi l'allenamento o la corsa</span></label>
   <label>Volume della musica</label><input type="range" id="mvol" min="0.1" max="1" step="0.05" value="${MUS.vol()}" style="width:100%">
   <div class="grid2" style="margin-top:8px"><button class="btn sec" id="mplay">${MUS.on?'Ferma':'▶ Fai partire'}</button><button class="btn ghost" id="mnext" ${MUS.on?'':'disabled'}>Traccia dopo</button></div>
-  <div class="hint">Quando il coach parla la musica si abbassa da sola e poi risale. Con Spotify o Apple Music la voce si sente sopra, ma il loro volume non posso abbassarlo io.</div>`;
+  <div class="hint">Quando il coach parla la musica si abbassa da sola e poi risale. Con Spotify o Apple Music la voce si sente sopra, ma il loro volume non posso abbassarlo io.</div>`}`;
   const q=x=>el.querySelector(x);
   el.querySelectorAll('[data-src]').forEach(b=>b.onclick=()=>{S.set.msrc=b.dataset.src;save();if(MUS.on){MUS.stop()}draw()});
   el.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{S.set.mst=b.dataset.st;save();MUS.nx=null;if(MUS.on&&MUS.mode==='radio'){MUS.startRadio().then(draw)}draw()});
   if(q('#madd'))q('#madd').onchange=async e=>{const fs=[...e.target.files];if(!fs.length)return;toast('Aggiungo '+fs.length+' canzon'+(fs.length===1?'e':'i')+'…');for(const f of fs){await MDB.put({id:uid(),n:f.name.replace(/\.[^.]+$/,''),blob:f})}draw()};
   el.querySelectorAll('[data-md]').forEach(b=>b.onclick=async()=>{await MDB.del(b.dataset.md);draw()});
-  q('#mauto').onchange=e=>{S.set.mauto=e.target.checked;save()};
-  q('#mvol').oninput=e=>{S.set.mvol=+e.target.value;save();if(MUS.on&&!MUS.ducked)MUS.setG(MUS.vol(),0.1)};
-  q('#mplay').onclick=()=>{if(MUS.on){MUS.stop();draw()}else{MUS.unlock();MUS.start().then(draw);setTimeout(draw,50)}};
-  q('#mnext').onclick=()=>{if(!MUS.on)return;q('#mnext').textContent='Arriva…';MUS.next().then(draw)}};
+  if(q('#spu')){q('#spu').onchange=e=>{S.set.spUrl=e.target.value.trim();save()};q('#spopen').onclick=()=>{S.set.spUrl=q('#spu').value.trim();save();openSpotify()};q('#spask').onchange=e=>{S.set.spAsk=e.target.checked;save()}}
+  if(q('#mauto'))q('#mauto').onchange=e=>{S.set.mauto=e.target.checked;save()};
+  if(q('#mvol'))q('#mvol').oninput=e=>{S.set.mvol=+e.target.value;save();if(MUS.on&&!MUS.ducked)MUS.setG(MUS.vol(),0.1)};
+  if(q('#mplay'))q('#mplay').onclick=()=>{if(MUS.on){MUS.stop();draw()}else{MUS.unlock();MUS.start().then(draw);setTimeout(draw,50)}};
+  if(q('#mnext'))q('#mnext').onclick=()=>{if(!MUS.on)return;q('#mnext').textContent='Arriva…';MUS.next().then(draw)}};
   draw();const sub=()=>{if(!el.isConnected)return false;clearTimeout(busyT);busyT=setTimeout(draw,30)};MUS.subs.push(sub)})}
 
 /* foto: IndexedDB */
@@ -981,7 +993,7 @@ const IDB={db:null,open(){return new Promise(r=>{if(this.db)return r(this.db);tr
 
 /* ---------- audio/vibrazione ---------- */
 let AC=null;
-function unlockAudio(){try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function unlockAudio(){try{if(S.set&&(S.set.msrc||'spotify')==='spotify'&&navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}try{if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
 function beep(f=880,d=0.12,v=0.25){if(!S.set.sound||!AC)return;try{const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(AC.destination);const t=AC.currentTime;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.start(t);o.stop(t+d+0.02)}catch(e){}}
 function vib(p){if(!S.set.vib)return;try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 
@@ -2164,7 +2176,7 @@ function vHome(m){
  if($('#unskip'))$('#unskip').onclick=()=>{delete S.skip[d];save();homeFocus=null;render();toast('Sessione di nuovo oggi')};
  if($('#cant'))$('#cant').onclick=()=>cantSheet(fc);
  m.querySelectorAll('[data-dur]').forEach(b=>b.onclick=()=>{homeDur=+b.dataset.dur;durTouched=true;render()});
- $('#start').onclick=()=>{MUS.unlock&&S.set.mauto!==false&&MUS.unlock();const go1=pre=>{const m=bwHome(fc);const st=pre?buildPre(m).concat(m):m;startPlayer(st,{kind:F.mass?'massa':'workout',focus:fc,dur:homeDur,pre})};const go0=()=>{if(!String(fc).startsWith('sess')||postCovers())return go1(false);const pp=S.set.prePost||'ask';if(pp!=='ask')return go1(pp==='always');preAsk(go1)};const go=()=>{if(!S.confG&&String(fc).startsWith('sess'))confSheet(go0);else go0()};
+ $('#start').onclick=()=>{MUS.unlock&&S.set.mauto!==false&&MUS.unlock();const go1=pre=>spotifyFirst(()=>{const m=bwHome(fc);const st=pre?buildPre(m).concat(m):m;startPlayer(st,{kind:F.mass?'massa':'workout',focus:fc,dur:homeDur,pre})});const go0=()=>{if(!String(fc).startsWith('sess')||postCovers())return go1(false);const pp=S.set.prePost||'ask';if(pp!=='ask')return go1(pp==='always');preAsk(go1)};const go=()=>{if(!S.confG&&String(fc).startsWith('sess'))confSheet(go0);else go0()};
   if(F.mass&&!(S.ready&&S.ready.date===today()))readySheet(mob=>{if(mob){homeFocus='mobilita';durTouched=true;homeDur=20;render();toast('Ok, oggi recupero: tocca Inizia');return}render();go()});else go()};
  if($('#scheda'))$('#scheda').onclick=()=>schedaSheet(bwHome(fc),F.n,homeDur,fc);
  if($('#rdy'))$('#rdy').onclick=()=>readySheet(()=>render());
@@ -2292,7 +2304,7 @@ function prepSteps(steps,meta){const rk={brevi:0.65,normali:0.85,lunghi:1}[S.set
  {const m=[];steps.forEach((x,i)=>{if(x.type==='switch'){const n=steps[i+1];if(n&&n.type==='rest'){n.newEx=true;return}m.push({type:'rest',secs:Math.max(5,x.secs||5),ex:x.ex,newEx:true});return}m.push(x)});steps.length=0;steps.push(...m)}
  if(meta.kind!=='pausa'&&meta.focus!=='postura'){const chg=S.set.chg||30;steps.forEach((x,i)=>{if(x.type!=='rest')return;const nx=steps.slice(i+1).find(y=>y.type==='work'||y.type==='set');const pv=steps.slice(0,i).reverse().find(y=>y.type==='work'||y.type==='set');if(nx&&pv&&pv.ex.id!==nx.ex.id)x.newEx=true;if(nx&&pv&&nx.phase==='main'&&pv.ex.id!==nx.ex.id&&x.secs<chg)x.secs=chg})}
  return steps}
-function musAuto(){if(S.set.mauto!==false&&!MUS.on){MUS.unlock();MUS.start().catch(()=>{})}}
+function musAuto(){if(MUS.msrc()==='spotify'){try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}return}if(S.set.mauto!==false&&!MUS.on){MUS.unlock();MUS.start().catch(()=>{})}}
 function startPlayer(steps,meta){MUS.hint=meta&&(meta.focus==='postura'||meta.kind==='pausa')?'calma':'carica';if(meta&&meta.kind!=='pausa'&&meta.focus!=='postura')S.todayEx={d:today(),ids:[...new Set(steps.filter(x=>x.ex&&x.phase==='main').map(x=>x.ex.id))]};if(meta&&meta.kind!=='pausa')musAuto();
  unlockAudio();keepAwake(true);COACH.prime();
  prepSteps(steps,meta);
