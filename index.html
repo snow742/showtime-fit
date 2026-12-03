@@ -2642,12 +2642,14 @@ function calcioForm(){
  <div class="seg" id="ctipo"><button class="on" data-t="Partita">Gara</button><button data-t="Allenamento">Allenamento</button><button data-t="Libero">Libero</button></div>
  <div class="grid2"><div><label>Data</label><input type="date" id="cd" value="${today()}"></div><div><label>Minuti giocati</label><input type="number" inputmode="numeric" id="cm" value="90"></div></div>
  <label>Fatica (1 = facile, 10 = distrutto)</label><div class="chips" id="crpe">${[1,2,3,4,5,6,7,8,9,10].map(x=>`<button class="chip ${x===7?'on':''}" data-r="${x}" style="min-width:40px;justify-content:center">${x}</button>`).join('')}</div>
+ <div class="grid2" id="cga"><div><label>Gol</label><input type="number" inputmode="numeric" id="cg" value="0" min="0"></div><div><label>Assist</label><input type="number" inputmode="numeric" id="ca" value="0" min="0"></div></div>
+ <div class="card" style="border:1px solid var(--gold);text-align:center;margin-top:12px"><div class="small mu">In base a minuti, peso e fatica hai consumato circa</div><div class="gold" style="font:700 34px 'Barlow Condensed',sans-serif;line-height:1.1">🔥 <span id="ckc"></span> kcal</div></div>
  <label>Note (dolori, sensazioni)</label><input id="cn" placeholder="Es. un po' di fastidio al flessore">
  <div style="height:14px"></div><button class="btn" id="csave">Salva</button>`,(el,close)=>{
-  let tipo='Partita',rpe=7;
-  el.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tipo=b.dataset.t;el.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b))});
-  el.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rpe=+b.dataset.r;el.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x===b))});
-  el.querySelector('#csave').onclick=()=>{const d=el.querySelector('#cd').value||today();S.calLog.push({id:uid(),date:d,tipo,min:+el.querySelector('#cm').value||0,rpe,note:el.querySelector('#cn').value.trim()});save();const nm=checkMedals();close();render();toast(nm.length?'Nuova medaglia: '+nm.join(', '):cap1(SP().w)+' registrato: il piano si adatta')};
+  let tipo='Partita',rpe=7;const kc=()=>kcalEff(+el.querySelector('#cm').value||0,null,'sport',rpe),upd=()=>{el.querySelector('#ckc').textContent=kc()};upd();el.querySelector('#cm').oninput=upd;
+  el.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tipo=b.dataset.t;el.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b));el.querySelector('#cga').style.display=tipo==='Partita'?'':'none'});
+  el.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rpe=+b.dataset.r;el.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x===b));upd()});
+  el.querySelector('#csave').onclick=()=>{const d=el.querySelector('#cd').value||today(),mn=+el.querySelector('#cm').value||0,g=Math.max(0,+el.querySelector('#cg').value||0),a=Math.max(0,+el.querySelector('#ca').value||0),k=kc();let ref;if(tipo==='Partita'){const rec={id:uid(),date:d,min:mn,gol:g,ast:a,sp:null,hr:null,z45:0,kcal:k,rpe,manual:true};S.matches=S.matches||[];S.matches.push(rec);ref=rec.id}const nt=el.querySelector('#cn').value.trim();S.calLog.push({id:uid(),date:d,tipo,min:mn,rpe,kcal:k,note:[tipo==='Partita'&&(g||a)?g+' gol, '+a+' assist':'',nt].filter(Boolean).join(' · '),ref});save();const nm=checkMedals();close();render();toast(nm.length?'Nuova medaglia: '+nm.join(', '):cap1(SP().w)+' registrato: il piano si adatta')};
  });
 }
 
