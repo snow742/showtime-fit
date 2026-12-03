@@ -1670,6 +1670,11 @@ function cantSheet(fc){const d=today(),mon=monday(d),L=String(fc).slice(4);
   q('#cmb').onclick=()=>{homeFocus='mobilita';durTouched=true;homeDur=10;close();render();toTop();toast('Mobilità da 10′ pronta')}})}
 
 /* ---------- FASCIA CARDIO ---------- */
+const AWAKE={lock:null,
+ need(){return !!document.querySelector('.player')||!!(typeof HR!=='undefined'&&HR.ch)},
+ async tick(){try{if(!('wakeLock' in navigator))return;if(this.need()&&!this.lock&&document.visibilityState==='visible'){this.lock=await navigator.wakeLock.request('screen');this.lock.addEventListener('release',()=>{this.lock=null})}else if(!this.need()&&this.lock){await this.lock.release();this.lock=null}}catch(e){this.lock=null}}};
+setInterval(()=>AWAKE.tick(),4000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;AWAKE.tick();try{if(HR.dev&&!HR.ch)HR.attach(HR.dev).then(()=>toast('Fascia ricollegata')).catch(()=>{})}catch(e){}});
 const HR={dev:null,ch:null,bpm:0,t:0,log:[],subs:[],busy:false,
  ok(){return !!(navigator.bluetooth&&navigator.bluetooth.requestDevice)},
  live(){return this.bpm>0&&Date.now()-this.t<6000},
