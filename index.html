@@ -205,7 +205,7 @@ check:'<path d="M5 12l5 5l10 -10"/>',
 plus:'<path d="M12 5l0 14"/><path d="M5 12l14 0"/>',
 flame:'<path d="M12 12c2 -2.96 0 -7 -1 -8c0 3.038 -1.773 4.741 -3 6c-1.226 1.26 -2 3.24 -2 5a6 6 0 1 0 12 0c0 -1.532 -1.056 -3.94 -2 -5c-1.786 3 -2.791 3 -4 2z"/>',
 wheel:'<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 12m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"/><path d="M12 14l0 7"/><path d="M10 12l-6.75 -2"/><path d="M14 12l6.75 -2"/>',
-moon:'<path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/>',heart:'<path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/>',run:'<path d="M13 4m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M4 17l5 1l.75 -1.5"/><path d="M15 21l0 -4l-4 -3l1 -6"/><path d="M7 12l0 -3l5 -1l3 3l3 1"/>',ball:'<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 7l4.76 3.45l-1.76 5.55h-6l-1.76 -5.55z"/><path d="M12 7v-4m3 13l2.5 3m-.74 -8.55l3.74 -1.45m-11.44 7.05l-2.56 2.95m.74 -8.55l-3.74 -1.45"/>',
+moon:'<path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z"/>',heart:'<path d="M19.5 12.572l-7.5 7.428l-7.5 -7.428a5 5 0 1 1 7.5 -6.566a5 5 0 1 1 7.5 6.572"/>',run:'<path d="M13 4m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/><path d="M4 17l5 1l.75 -1.5"/><path d="M15 21l0 -4l-4 -3l1 -6"/><path d="M7 12l0 -3l5 -1l3 3l3 1"/>',bball:'<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M5.65 5.65l12.7 12.7"/><path d="M5.65 18.35l12.7 -12.7"/><path d="M12 3a9 9 0 0 0 9 9"/><path d="M3 12a9 9 0 0 1 9 9"/>',ball:'<path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"/><path d="M12 7l4.76 3.45l-1.76 5.55h-6l-1.76 -5.55z"/><path d="M12 7v-4m3 13l2.5 3m-.74 -8.55l3.74 -1.45m-11.44 7.05l-2.56 2.95m.74 -8.55l-3.74 -1.45"/>',
 pin:'<path d="M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0"/><path d="M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0z"/>',
 clock:'<path d="M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0"/><path d="M12 7v5l3 3"/>',
 medal:'<path d="M12 4v3m-4 -3v6m8 -6v6"/><path d="M12 18.5l-3 1.5l.5 -3.5l-2 -2l3 -.5l1.5 -3l1.5 3l3 .5l-2 2l.5 3.5z"/>',
@@ -1542,23 +1542,23 @@ function runDetail(id){const r=(S.runs||[]).find(x=>x.id===id);if(!r)return;cons
 
 /* ---------- PARTITELLA LIVE ---------- */
 let MT=null;
-function matchStart(){if(S.liveMatch){matchPlayer();return}
- sheet(`<h2 style="margin-top:0">${I('ball','ic gold')} Partitella live</h2><p class="small mu">Avvia il cronometro al fischio d'inizio. Lascia il telefono in panchina con lo schermo acceso: se la fascia è vicina, registra i battiti. Gol e assist li segni nelle pause o a fine partita.</p>
+function matchStart(sp){if(S.liveMatch){matchPlayer();return}const B=sp==='basket';
+ sheet(`<h2 style="margin-top:0">${I(B?'bball':'ball','ic gold')} ${B?'Mini basket':'Partitella live'}</h2><p class="small mu">Avvia il cronometro all'inizio. Lascia il telefono vicino con lo schermo acceso: se la fascia è collegata, registra i battiti. ${B?'Punti e assist':'Gol e assist'} li segni nelle pause o alla fine.</p>
  <div class="card small" style="padding:10px 12px">${I('heart','ic gold')} ${HR.ch?'Fascia collegata':'Fascia non collegata: puoi collegarla anche dopo'}</div>
- <button class="btn" id="mgo">${I('play')} Fischio d'inizio</button>`,(el,close)=>el.querySelector('#mgo').onclick=()=>{S.liveMatch={t0:Date.now(),pausedMs:0,pauseAt:null,gol:0,ast:0,half:1};save();close();matchPlayer()})}
+ <button class="btn" id="mgo">${I('play')} Fischio d'inizio</button>`,(el,close)=>el.querySelector('#mgo').onclick=()=>{S.liveMatch={t0:Date.now(),pausedMs:0,pauseAt:null,gol:0,ast:0,half:1,sp:B?'basket':null};save();close();matchPlayer()})}
 function mElapsed(){const m=S.liveMatch;if(!m)return 0;return ((m.pauseAt||Date.now())-m.t0-m.pausedMs)/1000}
 function matchPlayer(){unlockAudio();keepAwake(true);const el=document.createElement('div');el.className='player';document.body.appendChild(el);
- MT={el,trk:newTrk(),lastEl:mElapsed()};const back=()=>{if(!MT)return;MT.layer=openLayer(back);if(document.querySelector('.sheet-bg'))return;el.querySelector('#mx').click()};MT.layer=openLayer(back);
- el.innerHTML=`<div class="row between"><button class="chip" id="mx" aria-label="Chiudi">${I('x')}</button><span class="small mu" style="flex:1;text-align:center">Partitella · ${esc(SP().n)}</span>${hrChip('mhr')}</div>
+ MT={el,trk:newTrk(),lastEl:mElapsed()};const isB=S.liveMatch&&S.liveMatch.sp==='basket';const back=()=>{if(!MT)return;MT.layer=openLayer(back);if(document.querySelector('.sheet-bg'))return;el.querySelector('#mx').click()};MT.layer=openLayer(back);
+ el.innerHTML=`<div class="row between"><button class="chip" id="mx" aria-label="Chiudi">${I('x')}</button><span class="small mu" style="flex:1;text-align:center">${isB?'Mini basket':'Partitella · '+esc(SP().n)}</span>${hrChip('mhr')}</div>
  <div style="text-align:center;margin-top:16px"><div id="mh" class="small gold"></div><div id="mt" style="font:700 88px 'Barlow Condensed',sans-serif;line-height:1">0:00</div><div id="mz" class="small" style="font-weight:700;min-height:20px"></div></div>
  <div class="grid2" style="margin-top:14px">
-  <div><button id="mg" style="width:100%;border:0;border-radius:18px;background:var(--gold);color:#2A1A47;padding:18px 6px;font-weight:700;font-size:16px">${I('ball')} Mio gol<div id="mgn" style="font:700 40px 'Barlow Condensed',sans-serif;line-height:1.1">0</div></button><button class="chip" id="mgm" style="width:100%;justify-content:center;margin-top:6px;background:transparent">−1</button></div>
+  <div><button id="mg" style="width:100%;border:0;border-radius:18px;background:var(--gold);color:#2A1A47;padding:18px 6px;font-weight:700;font-size:16px">${isB?I('bball')+' Canestro +2':I('ball')+' Mio gol'}<div id="mgn" style="font:700 40px 'Barlow Condensed',sans-serif;line-height:1.1">0</div></button>${isB?`<div style="display:flex;gap:4px;margin-top:6px"><button class="chip" id="mg1" style="flex:1;justify-content:center;padding:6px 0">+1</button><button class="chip" id="mg3" style="flex:1;justify-content:center;padding:6px 0">+3</button><button class="chip" id="mgm" style="flex:1;justify-content:center;padding:6px 0;background:transparent">−1</button></div>`:`<button class="chip" id="mgm" style="width:100%;justify-content:center;margin-top:6px;background:transparent">−1</button>`}</div>
   <div><button id="ma" style="width:100%;border:0;border-radius:18px;background:#2E1A52;color:#fff;padding:18px 6px;font-weight:700;font-size:16px">${I('chev')} Assist<div id="man" style="font:700 40px 'Barlow Condensed',sans-serif;line-height:1.1">0</div></button><button class="chip" id="mam" style="width:100%;justify-content:center;margin-top:6px;background:transparent">−1</button></div></div>
  <div style="flex:1"></div>
  <div class="grid2"><button class="btn sec" id="mp">${I('pause')} Intervallo</button><button class="btn" id="mf" style="background:#E24B4A;color:#fff">Fine partita</button></div>`;
  const q=x=>el.querySelector(x);hrBind(el,'mhr');
- const bump=(k,d)=>{const m=S.liveMatch;m[k]=Math.max(0,m[k]+d);save();if(d>0){vib(80);beep(1100,0.12);if(k==='gol')COACH.say(['Gol! Grande!','Che gol!','Ancora tu!'][m.gol%3],true)}mRender()};
- q('#mg').onclick=()=>bump('gol',1);q('#ma').onclick=()=>bump('ast',1);q('#mgm').onclick=()=>bump('gol',-1);q('#mam').onclick=()=>bump('ast',-1);
+ const bump=(k,d)=>{const m=S.liveMatch;m[k]=Math.max(0,m[k]+d);save();if(d>0){vib(80);beep(1100,0.12);if(k==='gol')COACH.say(isB?(d===3?'Tripla!':['Canestro!','Dentro!','Ancora tu!'][m.gol%3]):['Gol! Grande!','Che gol!','Ancora tu!'][m.gol%3],true)}mRender()};
+ q('#mg').onclick=()=>bump('gol',isB?2:1);if(isB){q('#mg1').onclick=()=>bump('gol',1);q('#mg3').onclick=()=>bump('gol',3)}q('#ma').onclick=()=>bump('ast',1);q('#mgm').onclick=()=>bump('gol',-1);q('#mam').onclick=()=>bump('ast',-1);
  q('#mp').onclick=()=>{const m=S.liveMatch;if(m.pauseAt){m.pausedMs+=Date.now()-m.pauseAt;m.pauseAt=null;m.half++;COACH.say('Si riparte!',true)}else{m.pauseAt=Date.now();COACH.say('Intervallo. Bevi un po\' d\'acqua.',true)}save();mRender()};
  q('#mf').onclick=()=>confirmBox('La partita è finita?','Fine',()=>matchFinish());
  q('#mx').onclick=()=>confirmBox('Chiudere? La partita resta in corso e la riprendi dalla Home.','Chiudi',()=>mClose());
@@ -1568,16 +1568,16 @@ function mRender(){if(!MT||!S.liveMatch)return;const m=S.liveMatch,q=x=>MT.el.qu
  const z=HR.live()?HR.zone():0;q('#mz').innerHTML=z?`<span style="color:${HR.zc(z)}">${I('heart','ic')} ${HR.bpm} · Zona ${z}</span>`:HR.ch?'<span class="dim">Fascia lontana dal telefono</span>':''}
 function mClose(){if(!MT)return;clearInterval(MT.timer);if(MT.layer)closeLayer(MT.layer);MT.el.remove();MT=null;keepAwake(false);render()}
 function matchFinish(){const m=S.liveMatch;if(!m||!MT)return;clearInterval(MT.timer);if(m.pauseAt){m.pausedMs+=Date.now()-m.pauseAt;m.pauseAt=null}const sec=mElapsed();const T=MT?MT.trk:newTrk();const hr=trkHR(T);const min=Math.max(1,Math.round(sec/60));
- const rec={id:uid(),date:today(),min,gol:m.gol,ast:m.ast,hr,z45:Math.round((T.z[3]+T.z[4])/60),kcal:kcalEst(min,hr&&hr.avg,0)};let rpe=7;
- const tot=(S.matches||[]).concat([rec]);
- MT.el.innerHTML=`<div style="margin:auto;width:100%;text-align:center"><div class="gold" style="font:700 20px 'Barlow Condensed',sans-serif">PARTITA FINITA</div><div style="font:700 clamp(32px,11vw,44px) 'Barlow Condensed',sans-serif">${rec.gol} gol · ${rec.ast} assist</div>
+ const isB=m.sp==='basket';const rec={id:uid(),date:today(),min,gol:m.gol,ast:m.ast,sp:m.sp||null,hr,z45:Math.round((T.z[3]+T.z[4])/60),kcal:kcalEst(min,hr&&hr.avg,0)};let rpe=7;
+ const tot=(S.matches||[]).filter(x=>(x.sp||null)===(m.sp||null)).concat([rec]);
+ MT.el.innerHTML=`<div style="margin:auto;width:100%;text-align:center"><div class="gold" style="font:700 20px 'Barlow Condensed',sans-serif">${isB?'BASKET FINITO':'PARTITA FINITA'}</div><div style="font:700 clamp(32px,11vw,44px) 'Barlow Condensed',sans-serif">${rec.gol} ${isB?'punti':'gol'} · ${rec.ast} assist</div>
  <p class="mu">${min} minut${min===1?'o':'i'} · ${rec.kcal} kcal${hr?' · battiti medi '+hr.avg+' · max '+hr.max:''}${rec.z45?' · '+rec.z45+'′ in zona 4-5':''}</p>
- <div class="card small" style="text-align:left">${I('medal','ic gold')} Stagione: <b>${tot.length}</b> partite · <b>${tot.reduce((a,x)=>a+x.gol,0)}</b> gol · <b>${tot.reduce((a,x)=>a+x.ast,0)}</b> assist</div>
+ <div class="card small" style="text-align:left">${I('medal','ic gold')} Stagione: <b>${tot.length}</b> partite · <b>${tot.reduce((a,x)=>a+x.gol,0)}</b> ${isB?'punti':'gol'} · <b>${tot.reduce((a,x)=>a+x.ast,0)}</b> assist</div>
  <label style="text-align:left">Fatica (1-10)</label><div class="chips" style="justify-content:center">${[4,5,6,7,8,9,10].map(x=>`<button class="chip ${x===7?'on':''}" data-r="${x}" style="min-width:38px;justify-content:center">${x}</button>`).join('')}</div>
  <button class="btn" id="msv" style="margin-top:14px">${I('check')} Salva la partita</button></div>`;
  MT.el.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rpe=+b.dataset.r;MT.el.querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x===b))});
- MT.el.querySelector('#msv').onclick=()=>{rec.rpe=rpe;S.matches=S.matches||[];S.matches.push(rec);S.calLog.push({id:uid(),date:today(),tipo:'Partitella',min,rpe,note:rec.gol||rec.ast?rec.gol+' gol, '+rec.ast+' assist':'',ref:rec.id});S.liveMatch=null;save();checkMedals();clearInterval(MT.timer);mClose();toast('Partita salvata')}}
-function seasonStats(){const a=S.matches||[];return {n:a.length,gol:a.reduce((x,y)=>x+y.gol,0),ast:a.reduce((x,y)=>x+y.ast,0),best:a.reduce((b,x)=>x.gol>b?x.gol:b,0)}}
+ MT.el.querySelector('#msv').onclick=()=>{rec.rpe=rpe;S.matches=S.matches||[];S.matches.push(rec);S.calLog.push({id:uid(),date:today(),tipo:isB?'Mini basket':'Partitella',min,rpe,note:rec.gol||rec.ast?rec.gol+(isB?' punti, ':' gol, ')+rec.ast+' assist':'',ref:rec.id});S.liveMatch=null;save();checkMedals();clearInterval(MT.timer);mClose();toast('Partita salvata')}}
+function seasonStats(){const a=(S.matches||[]).filter(x=>!x.sp);return {n:a.length,gol:a.reduce((x,y)=>x+y.gol,0),ast:a.reduce((x,y)=>x+y.ast,0),best:a.reduce((b,x)=>x.gol>b?x.gol:b,0)}}
 
 /* ---------- RIEPILOGO DELLA SETTIMANA ---------- */
 function weekSum(mon){const end=addD(mon,6),inW=d=>d>=mon&&d<=end;const wk=S.wk.filter(w=>inW(w.date));
@@ -2153,7 +2153,8 @@ function vHome(m){
 `;return ''})()} <div class="qrow">
   <button class="qcard" id="prot"><div class="row" style="gap:2px">${ring(kcalDay(),kcalTarget(),40)}${ring(protDay(),protTarget(),40)}</div><b>Alimentazione</b><span>${kcalTarget()?(kcalTarget()-kcalDay()>0?'mancano '+(kcalTarget()-kcalDay())+' kcal':'calorie ok'):'completa i dati'}</span></button>
   ${(()=>{const {c,v,done}=chState();return `<button class="qcard" id="chq"><div style="font:700 22px 'Barlow Condensed',sans-serif;color:${done?'var(--ok)':'var(--gold)'}">${v}/${c.goal}</div><div style="height:5px;background:var(--card2);border-radius:3px;margin:4px 0"><div style="width:${Math.round(v/c.goal*100)}%;height:100%;background:${done?'var(--ok)':'var(--gold)'};border-radius:3px"></div></div><b>Sfida</b><span>${esc(c.n)}</span></button>`})()}
-  ${SP().none?'':`<button class="qcard" id="mtq" style="${S.liveMatch?'border:1px solid var(--gold)':''}">${I('ball','ic gold')}<b>${S.liveMatch?'Partita in corso':'Partitella live'}</b><span>${S.liveMatch?'tocca per riprendere':(()=>{const st=seasonStats();return st.n?st.n+' partite · '+st.gol+' gol':'gol, assist e battiti'})()}</span></button>`}
+  ${(()=>{const lb=S.liveMatch&&S.liveMatch.sp==='basket',bs=(S.matches||[]).filter(x=>x.sp==='basket');return `<button class="qcard" id="mbq" style="${lb?'border:1px solid var(--gold)':''}">${I('bball','ic gold')}<b>${lb?'Basket in corso':'Mini basket'}</b><span>${lb?'tocca per riprendere':bs.length?bs.length+' partite · '+bs.reduce((a,x)=>a+x.gol,0)+' punti':'punti, assist e battiti'}</span></button>`})()}
+  ${SP().none?'':`<button class="qcard" id="mtq" style="${S.liveMatch&&!S.liveMatch.sp?'border:1px solid var(--gold)':''}">${I('ball','ic gold')}<b>${S.liveMatch&&!S.liveMatch.sp?'Partita in corso':'Partitella live'}</b><span>${S.liveMatch&&!S.liveMatch.sp?'tocca per riprendere':(()=>{const st=seasonStats();return st.n?st.n+' partite · '+st.gol+' gol':'gol, assist e battiti'})()}</span></button>`}
   <button class="qcard" id="runq">${I('run','ic gold')}<b>Corsa</b><span>${(S.runs||[]).length?'ultima '+fmt(S.runs[S.runs.length-1].date):'ripetute, fondo, navette'}</span></button>
   ${!SP().legs?'':`<button class="qcard" id="injq"><div style="font:700 22px 'Barlow Condensed',sans-serif;color:${injWeek()>=2?'var(--ok)':'var(--gold)'}">${injWeek()}/2</div><b>Anti-infortunio</b><span>10′ · settimana ${progWeek()} di 8</span></button>`}
   <button class="qcard" id="postq">${I('heart','ic gold')}<b>Postura e schiena</b><span>${postDone()?'fatta oggi ✓':'~10′ senza sudare'}</span></button>
@@ -2205,7 +2206,7 @@ function vHome(m){
  bindCheckin();bindHabits();if($('#dextra'))$('#dextra').onclick=()=>$('#chg').click();if($('#dpost'))$('#dpost').onclick=()=>startPlayer(buildPostura(),{kind:'workout',focus:'postura',dur:10});if($('#deve'))$('#deve').onclick=eveningSheet;if($('#eve'))$('#eve').onclick=eveningSheet;if($('#cinre'))$('#cinre').onclick=()=>{S.ready=null;save();render()};habCheck();
  if($('#rst1'))$('#rst1').onclick=()=>{S.start=monday(today());save();render();toast('Settimana 1 di 8: si parte!')};
  if($('#rst0'))$('#rst0').onclick=()=>{S.noRestartAsk=1;save();render()};
- if($('#mtq'))$('#mtq').onclick=matchStart;
+ if($('#mtq'))$('#mtq').onclick=()=>matchStart();if($('#mbq'))$('#mbq').onclick=()=>matchStart('basket');
  if($('#wsum'))$('#wsum').onclick=()=>weekSheet($('#wsum').dataset.mon);
  if($('#athq'))$('#athq').onclick=athSheet;
  if($('#injq'))$('#injq').onclick=()=>{homeFocus='antinf';durTouched=true;homeDur=10;render();toTop();toast('Anti-infortunio pronto: tocca Inizia')};
